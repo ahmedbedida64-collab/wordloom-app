@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Remix Remix Remix Wordloom",
+  "description": "Wordloom literary library workspace with The Floating Clothbound Shelf 3D background.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
