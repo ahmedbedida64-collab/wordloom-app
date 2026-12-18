@@ -1,0 +1,69 @@
+WORDLOOM COMPLETE VOICE ARCHITECTURE PLAN
+==========================================
+
+GOAL
+----
+Replace browser-side Kokoro generation in the published app with pre-generated audio for Wordloom's built-in books and vocabulary, plus the device's local speech voice for custom books.
+
+Voice playback must not use an API key, a TTS backend, or a runtime call to a TTS service. The Kokoro generator is used privately during production only; do not ship the Kokoro code or model weights in the published app. Keep the app branding as Wordloom Voice.
+
+CATALOG AND SIZE ESTIMATES
+--------------------------
+- Wordloom's bundled catalog has 222 books.
+- The current text contains about 2,336,306 word occurrences and about 53,968 unique normalized word forms. Re-extract the exact word strings using the reader's tokenizer before generating the final pack.
+- Catalog reading estimates add up to about 193 hours. At a slower narration pace of 130 words per minute, the text is about 300 hours; at 150 words per minute, about 260 hours.
+- At 24 kbps mono, full-book audio is roughly 2.8 GB for 260 hours or 3.24 GB for 300 hours. Validate with a pilot before generating the complete set.
+- The vocabulary pack has about 54,000 word clips. At an illustrative average of 0.5 seconds per clip, 24 kbps audio alone is about 81 MB, before the index and encoding overhead. Measure the real size from a pilot; do not assume the earlier 18-45 MB estimate.
+
+AUDIO FEATURES
+--------------
+A. WORD PRONUNCIATION
+- Use one fixed Kokoro voice for the built-in vocabulary pack. Default to Clara (af_heart), matching Wordloom's current default; allow switching to Marcus (am_michael) before the full generation run if desired.
+- Extract each unique word form the reader can pronounce, generate it once, and store an index mapping normalized word form to audio segment/file and timing.
+- Keep the pack available offline after a one-time download or installation. Make the download size and offline status clear. Do not silently depend on a network fetch for a word that is claimed to be available offline.
+- For custom-book words absent from the pack, use a suitable local device voice when available; explain when none is installed.
+
+B. BUILT-IN BOOK AUDIO
+- Generate one continuous audio file for each of the 222 built-in books using the same fixed Kokoro voice.
+- Store audio files and a versioned manifest on Cloudflare R2. The manifest maps stable book IDs to file paths, duration, byte size, format, and checksum.
+- Let a reader stream a book, then download that single book for offline playback. Cache it locally and provide a way to see/manage downloaded books and storage.
+- Support seeking/HTTP range requests for streamed audio where the browser and storage endpoint allow it.
+
+C. CUSTOM / IMPORTED BOOKS
+- Use the operating system or browser's speechSynthesis voice for continuous narration of user-written and imported books. This avoids generating and storing audio for arbitrary user content.
+- Voice choices and offline behavior vary by device. Prefer a voice reported as local; use it only if a suitable local voice is available. Do not silently use a remote voice when offline playback is promised. Show a clear unavailable/error state if no local voice is installed.
+- Word pronunciation in custom books continues to use the vocabulary pack where an entry exists.
+
+GENERATION AND HOSTING WORKFLOW
+-------------------------------
+1. Inspect the existing speech call sites and preserve their playback, stop, loading, and error behavior where possible. Replace only the speech source and the minimum code needed for the new audio manifest and offline downloads.
+2. Extract the exact book narration text and tappable word strings from all 222 books. Normalize/deduplicate word keys with the same rules used by the UI. Record counts and detect missing/duplicate entries.
+3. Generate a pilot first: several short and long books plus a representative word sample. Listen to Clara's samples, check pronunciation/quality, and measure actual audio size and generation time before scaling up.
+4. Generate in resumable batches with stable filenames, a manifest, integrity checks, and a report of any failed text. Keep generator scripts and model assets outside the published app package.
+5. Test Opus/24 kbps mono on target browsers, especially Safari and iOS. If the selected Opus container is not reliably playable on all target devices, choose a compatible format such as MP3 or AAC and recalculate storage. Do not assume an extension alone guarantees codec support.
+6. Upload audio to an R2 bucket and serve production traffic through a custom domain, not the rate-limited r2.dev development URL. Configure CORS for Wordloom's origin, read-only public access for published audio, cache headers, and range requests as needed. Keep R2 credentials out of the client and repository.
+7. Keep the app installer/repository free of the full book-audio collection. The app downloads one book at a time; the vocabulary pack is a separate one-time offline download unless it is intentionally bundled.
+8. Integrate book playback, word lookup, device-voice narration for custom books, progress, cancellation, and offline caching into the existing reader. Preserve the existing UI style; add only the download/storage controls required to make offline audio usable.
+
+VERIFICATION
+------------
+- Test at least 30 word entries and 30 book passages across short/long books and both reader contexts.
+- Verify a book streams, seeks, downloads, remains playable after reload with the network disabled, and can be removed from local storage.
+- Verify the vocabulary pack works offline after download and that missing vocabulary entries use only an available local device voice or show a clear message.
+- Test custom/imported book narration with a local OS voice and with no suitable local voice available.
+- Test on current target browsers/devices, including Safari/iOS and Chrome/Android, and check that downloaded audio remains playable in each.
+- Confirm there are no model-weight downloads, no runtime TTS service requests, and no exposed R2 credentials. Report console errors, failed entries, actual file counts, and measured storage.
+
+RIGHTS AND COST NOTES
+---------------------
+- Do not bundle Kokoro source code or model weights in the published app. The published app uses generated audio files only.
+- Do not add Kokoro branding or a license line to the reader UI. Before public release, verify any applicable requirements for distributing generated audio and confirm that Wordloom has the right to distribute narration of every book text. Do not remove a notice that is legally required.
+- R2 currently lists 10 GB-month of Standard storage and free internet egress in its free tier. The estimated 2.8-3.3 GB book library fits that storage allowance, but requests, future usage, and pricing can change; report actual costs and quotas rather than promising $0 forever.
+- Offline use requires the audio to be downloaded and retained by the browser/device. Browser storage quotas and eviction vary, so do not promise that cached files can never be removed.
+
+EXPECTED RESULT
+---------------
+- The published app no longer includes the roughly 88 MB Kokoro ONNX model or performs local neural inference.
+- Users can access book audio online and download only the books they want offline.
+- The vocabulary pack is available offline after its separately disclosed download.
+- Custom books can be narrated without uploading their text to a TTS service, subject to the availability of an installed local device voice.
