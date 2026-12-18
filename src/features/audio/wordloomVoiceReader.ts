@@ -1,147 +1,280 @@
-export interface VoiceLoadProgress {
-  progress: number | null;
-  file?: string;
-  status?: string;
+import {
+  getLocalDeviceVoiceStatus,
+  speakWithLocalDeviceVoice,
+  stopLocalDeviceVoice,
+  type LocalVoiceInfo,
+  type LocalVoiceStatus,
+} from './localDeviceVoice';
+import {
+  downloadBookAudio,
+  downloadVocabPack,
+  getAudioStorageSummary,
+  getCachedBookAudioBlob,
+  getDownloadedBookMeta,
+  getDownloadedVocabMeta,
+  listDownloadedBooks,
+  playOfflineVocabWord,
+  removeBookAudio,
+  removeVocabPack,
+  stopOfflineVocabPlayback,
+  type AudioStorageSummary,
+  type DownloadedBookMeta,
+  type DownloadedVocabMeta,
+  type DownloadProgress,
+} from './offlineAudioStore';
+import {
+  fetchBookAudioManifest,
+  fetchVocabAudioManifest,
+  formatAudioDuration,
+  formatByteSize,
+  getAudioManifestStatus,
+  resolveAudioAssetUrl,
+  type AudioManifestStatus,
+  type BookAudioEntry,
+  type BookAudioManifest,
+  type VocabAudioManifest,
+} from './voiceManifest';
+
+export interface SpeakOutcome {
+  played: boolean;
+  source: 'vocab-pack' | 'device-local' | 'none';
+  voice?: LocalVoiceInfo;
+  error?: string;
 }
 
-export type VoiceProgressHandler = (progress: VoiceLoadProgress) => void;
-
-interface WorkerMessage {
-  type: 'ready' | 'audio' | 'error' | 'progress';
-  id?: number;
-  audio?: ArrayBuffer;
-  message?: string;
-  progress?: number | null;
-  file?: string;
-  status?: string;
+export interface BookAudioSource {
+  kind: 'offline' | 'stream' | 'unavailable';
+  url: string;
+  objectUrl: string;
+  entry: BookAudioEntry | null;
+  downloaded: DownloadedBookMeta | null;
+  manifestVersion: string;
+  reason: string;
 }
 
-interface PendingRequest {
-  resolve: (value: void | Blob) => void;
-  reject: (reason: Error) => void;
-  cleanup: () => void;
+export interface WordloomSpeakOptions {
+  signal?: AbortSignal;
+  rate?: number;
+  preferredGender?: 'female' | 'male';
+  onEnd?: () => void;
+  onError?: (message: string) => void;
 }
 
-let voiceWorker: Worker | null = null;
-let nextRequestId = 1;
-let modelReady = false;
-let modelLoadPromise: Promise<void> | null = null;
-const pendingRequests = new Map<number, PendingRequest>();
-const progressHandlers = new Set<VoiceProgressHandler>();
-
-function getWorker(): Worker {
-  if (voiceWorker) return voiceWorker;
-
-  const worker = new Worker(new URL('./wordloomVoice.worker.ts', import.meta.url), { type: 'module' });
-  voiceWorker = worker;
-
-  worker.addEventListener('message', (event: MessageEvent<WorkerMessage>) => {
-    const message = event.data;
-    if (message.type === 'progress') {
-      const progress = {
-        progress: typeof message.progress === 'number' ? message.progress : null,
-        file: message.file,
-        status: message.status,
-      };
-      for (const handler of progressHandlers) handler(progress);
-      return;
-    }
-
-    if (typeof message.id !== 'number') return;
-    const pending = pendingRequests.get(message.id);
-    if (!pending) return;
-    pendingRequests.delete(message.id);
-    pending.cleanup();
-
-    if (message.type === 'error') {
-      pending.reject(new Error(message.message || 'Wordloom Voice could not prepare local speech.'));
-    } else if (message.type === 'audio' && message.audio) {
-      pending.resolve(new Blob([message.audio], { type: 'audio/wav' }));
-    } else {
-      pending.resolve(undefined);
-    }
-  });
-
-  const failWorker = () => {
-    for (const pending of pendingRequests.values()) {
-      pending.cleanup();
-      pending.reject(new Error('The local voice worker stopped unexpectedly.'));
-    }
-    pendingRequests.clear();
-    modelReady = false;
-    modelLoadPromise = null;
-    worker.terminate();
-    if (voiceWorker === worker) voiceWorker = null;
-  };
-  worker.addEventListener('error', failWorker);
-  worker.addEventListener('messageerror', failWorker);
-  return worker;
+export function stopAllVoicePlayback(): void {
+  stopOfflineVocabPlayback();
+  stopLocalDeviceVoice();
 }
 
-function requestWorker(type: 'load' | 'speak', data: Record<string, unknown>, signal?: AbortSignal) {
-  if (signal?.aborted) return Promise.reject(new DOMException('Voice request cancelled.', 'AbortError'));
-  const worker = getWorker();
-  const id = nextRequestId++;
-
-  return new Promise<void | Blob>((resolve, reject) => {
-    const onAbort = () => {
-      pendingRequests.delete(id);
-      worker.postMessage({ type: 'cancel', id });
-      reject(new DOMException('Voice request cancelled.', 'AbortError'));
+export async function resolveBookAudioSource(
+  bookId: string,
+  options: { isCustom?: boolean; baseUrl?: string; signal?: AbortSignal } = {}
+): Promise<BookAudioSource> {
+  if (options.isCustom) {
+    return {
+      kind: 'unavailable',
+      url: '',
+      objectUrl: '',
+      entry: null,
+      downloaded: null,
+      manifestVersion: '',
+      reason: 'Custom and imported books use your device’s local speech voice instead of pre-generated audio.',
     };
-    const cleanup = () => signal?.removeEventListener('abort', onAbort);
-    pendingRequests.set(id, { resolve, reject, cleanup });
-    signal?.addEventListener('abort', onAbort, { once: true });
-    worker.postMessage({ id, type, ...data });
-  });
-}
-
-export function loadWordloomVoiceModel(onProgress?: VoiceProgressHandler): Promise<void> {
-  if (modelReady) return Promise.resolve();
-  if (onProgress) progressHandlers.add(onProgress);
-  if (!modelLoadPromise) {
-    modelLoadPromise = requestWorker('load', {})
-      .then(() => {
-        modelReady = true;
-      })
-      .catch((error: unknown) => {
-        modelLoadPromise = null;
-        throw error;
-      });
   }
 
-  const promise = modelLoadPromise;
-  return promise.finally(() => {
-    if (onProgress) progressHandlers.delete(onProgress);
+  // 1. Offline-downloaded copy ALWAYS takes priority (zero network fetch).
+  const cached = await getCachedBookAudioBlob(bookId);
+  if (cached) {
+    const objectUrl = URL.createObjectURL(cached.blob);
+    return {
+      kind: 'offline',
+      url: objectUrl,
+      objectUrl,
+      entry: {
+        id: cached.meta.id,
+        path: '',
+        durationSec: cached.meta.durationSec,
+        bytes: cached.meta.bytes,
+        format: cached.meta.format,
+        mimeType: cached.meta.mimeType,
+        sha256: cached.meta.sha256,
+      },
+      downloaded: cached.meta,
+      manifestVersion: cached.meta.manifestVersion,
+      reason: '',
+    };
+  }
+
+  // 2. Otherwise check the versioned R2 manifest for streaming.
+  const manifestStatus = getAudioManifestStatus(options.baseUrl);
+  if (!manifestStatus.configured) {
+    return {
+      kind: 'unavailable',
+      url: '',
+      objectUrl: '',
+      entry: null,
+      downloaded: null,
+      manifestVersion: '',
+      reason:
+        'Pre-generated book audio is not connected yet. Set VITE_AUDIO_CDN_URL to your custom R2 audio domain when published.',
+    };
+  }
+
+  const manifest = await fetchBookAudioManifest({
+    baseUrl: manifestStatus.baseUrl,
+    signal: options.signal,
   });
+  if (!manifest) {
+    return {
+      kind: 'unavailable',
+      url: '',
+      objectUrl: '',
+      entry: null,
+      downloaded: null,
+      manifestVersion: '',
+      reason: 'Could not load the book audio catalog manifest. Check your connection or try again later.',
+    };
+  }
+
+  const entry = manifest.books[bookId];
+  if (!entry) {
+    return {
+      kind: 'unavailable',
+      url: '',
+      objectUrl: '',
+      entry: null,
+      downloaded: null,
+      manifestVersion: manifest.version,
+      reason: 'Pre-generated audio for this book has not been published yet.',
+    };
+  }
+
+  const streamUrl = resolveAudioAssetUrl(entry.path, manifestStatus.baseUrl);
+  if (!streamUrl) {
+    return {
+      kind: 'unavailable',
+      url: '',
+      objectUrl: '',
+      entry,
+      downloaded: null,
+      manifestVersion: manifest.version,
+      reason: 'The book audio entry has an invalid path.',
+    };
+  }
+
+  return {
+    kind: 'stream',
+    url: streamUrl,
+    objectUrl: '',
+    entry,
+    downloaded: null,
+    manifestVersion: manifest.version,
+    reason: '',
+  };
 }
 
-export async function generateLocalSpeech(
-  text: string,
-  voicePresetId: string,
-  speed: number,
-  options: { signal?: AbortSignal; onProgress?: VoiceProgressHandler } = {}
-): Promise<Blob> {
-  const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!cleanText) throw new Error('Add text before starting voice playback.');
-  await loadWordloomVoiceModel(options.onProgress);
+/**
+ * Pronounces a single word:
+ * 1. Offline Vocabulary Pack first (zero network requests).
+ * 2. Local device voice only (`localService === true`) if the word is absent from the pack.
+ * 3. Honest unavailable error if neither is available.
+ */
+export async function speakWord(
+  word: string,
+  options: WordloomSpeakOptions = {}
+): Promise<SpeakOutcome> {
+  const cleanWord = String(word || '').replace(/\s+/g, ' ').trim();
+  if (!cleanWord) {
+    return { played: false, source: 'none', error: 'No word selected to pronounce.' };
+  }
+
+  // Try offline vocabulary pack first (never triggers a network request).
+  const packResult = await playOfflineVocabWord(cleanWord, {
+    signal: options.signal,
+    rate: options.rate,
+    onEnd: options.onEnd,
+    onError: undefined,
+  });
+  if (packResult.played) {
+    return { played: true, source: 'vocab-pack' };
+  }
   if (options.signal?.aborted) {
-    throw new DOMException('Voice request cancelled.', 'AbortError');
+    return { played: false, source: 'none' };
   }
 
-  const result = await requestWorker(
-    'speak',
-    {
-      text: cleanText,
-      voice: voicePresetId,
-      speed: Math.min(1.2, Math.max(0.7, speed)),
-    },
-    options.signal
-  );
-  if (!(result instanceof Blob)) throw new Error('Wordloom Voice returned no audio.');
-  return result;
+  // Missing from pack (or pack not yet installed): use local device voice ONLY.
+  const localResult = await speakWithLocalDeviceVoice(cleanWord, {
+    rate: options.rate ?? 0.88,
+    preferredGender: options.preferredGender,
+    signal: options.signal,
+    onEnd: options.onEnd,
+    onError: options.onError,
+  });
+  if (localResult.played) {
+    return { played: true, source: 'device-local', voice: localResult.voice };
+  }
+  return {
+    played: false,
+    source: 'none',
+    error:
+      localResult.error ||
+      packResult.error ||
+      'Download the offline vocabulary pack or install a local English voice on this device.',
+  };
+}
+
+/**
+ * Speaks continuous text (custom/imported books, review sentences, or previews)
+ * strictly using an installed local device voice (`localService === true`).
+ * Never calls a remote TTS API or silently falls back to a cloud voice.
+ */
+export async function speakText(
+  text: string,
+  options: WordloomSpeakOptions = {}
+): Promise<SpeakOutcome> {
+  const localResult = await speakWithLocalDeviceVoice(text, {
+    rate: options.rate ?? 0.92,
+    preferredGender: options.preferredGender,
+    signal: options.signal,
+    onEnd: options.onEnd,
+    onError: options.onError,
+  });
+  if (localResult.played) {
+    return { played: true, source: 'device-local', voice: localResult.voice };
+  }
+  return {
+    played: false,
+    source: 'none',
+    error: localResult.error,
+  };
 }
 
 export function isWordloomVoiceReady(): boolean {
-  return modelReady;
+  return Boolean(getDownloadedVocabMeta()) || getAudioManifestStatus().configured;
 }
+
+export {
+  downloadBookAudio,
+  downloadVocabPack,
+  fetchBookAudioManifest,
+  fetchVocabAudioManifest,
+  formatAudioDuration,
+  formatByteSize,
+  getAudioManifestStatus,
+  getAudioStorageSummary,
+  getDownloadedBookMeta,
+  getDownloadedVocabMeta,
+  getLocalDeviceVoiceStatus,
+  listDownloadedBooks,
+  removeBookAudio,
+  removeVocabPack,
+  type AudioManifestStatus,
+  type AudioStorageSummary,
+  type BookAudioEntry,
+  type BookAudioManifest,
+  type DownloadedBookMeta,
+  type DownloadedVocabMeta,
+  type DownloadProgress,
+  type LocalVoiceInfo,
+  type LocalVoiceStatus,
+  type VocabAudioManifest,
+};

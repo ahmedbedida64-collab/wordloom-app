@@ -15,6 +15,7 @@ const EXCLUDED_DIR_SEGMENTS = new Set([
   '.cache',
   'tmp',
   'temp',
+  'tools',
 ]);
 
 const EXCLUDED_FILENAMES = new Set(['.ds_store', 'thumbs.db', 'server.js']);

@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+tools/voice-generator/output/
+tools/voice-generator/dist-audio/
+
