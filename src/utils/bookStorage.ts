@@ -1,5 +1,6 @@
 import { type CoverFrame } from './coverFrames';
 import { normalizeCoverFrame, resolveCoverAppearance } from './coverFrames';
+import { getSharedUserDataRepository } from '../storage/localUserDataRepository';
 
 export type WordloomMood = 'white' | 'black' | 'brown' | 'fern' | 'sky';
 
@@ -183,6 +184,15 @@ export function writeSavedBookStates(books: readonly PreviewBook[]): void {
       }
     }
     window.localStorage.setItem(LOCAL_BOOK_STATE_KEY, JSON.stringify(state));
+    getSharedUserDataRepository().syncChangedBookProgressBatch(
+      Object.entries(state).map(([bookId, entry]) => ({
+        bookId,
+        progress: entry.progress ?? 0,
+        lastPage: entry.lastPage ?? 0,
+        isFavorite: Boolean(entry.isFavorite),
+        inHistory: Boolean(entry.inHistory),
+      }))
+    );
   } catch {
     // storage unavailable
   }

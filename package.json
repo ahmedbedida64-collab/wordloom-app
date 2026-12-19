@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/*.test.ts src/utils/*.test.ts src/features/audio/*.test.ts"
+    "test": "tsx --test src/*.test.ts src/utils/*.test.ts src/features/audio/*.test.ts src/storage/*.test.ts src/api/*.test.ts"
   },
   "dependencies": {
     "@react-three/fiber": "^9.0.0",

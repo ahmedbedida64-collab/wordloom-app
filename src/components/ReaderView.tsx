@@ -19,6 +19,7 @@ import {
 import type { BookChapterData, PreviewBook, WordloomMood } from '../utils/bookStorage';
 import type { DictionaryLookupSnapshot } from '../utils/reviewGamesController';
 import { getSoundById, getSpeechSpeed, normalizeEmotionId, normalizeVoiceId } from '../voiceSettings';
+import { getSharedUserDataRepository } from '../storage/localUserDataRepository';
 import {
   downloadBookAudio,
   formatAudioDuration,
@@ -430,18 +431,15 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     }
 
     let savedVoice = '';
-    try {
-      savedVoice = localStorage.getItem('wordloom-voice') || '';
-    } catch {
-      // default to Clara gender hint
-    }
-    const profile = getSoundById(normalizeVoiceId(savedVoice));
     let savedEmotion = 'tender';
     try {
-      savedEmotion = localStorage.getItem('wordloom-emotion') || 'tender';
+      const settings = getSharedUserDataRepository().getSettings();
+      savedVoice = settings.readerVoice || '';
+      savedEmotion = settings.readerEmotion || 'tender';
     } catch {
-      // default gentle rate
+      // default to Clara gender hint & gentle rate
     }
+    const profile = getSoundById(normalizeVoiceId(savedVoice));
     const rate = getSpeechSpeed(normalizeEmotionId(savedEmotion));
 
     const active: ActiveCustomNarration = {
@@ -496,7 +494,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
     let savedVoice = '';
     try {
-      savedVoice = localStorage.getItem('wordloom-voice') || '';
+      savedVoice = getSharedUserDataRepository().getSettings().readerVoice || '';
     } catch {
       // ignore
     }

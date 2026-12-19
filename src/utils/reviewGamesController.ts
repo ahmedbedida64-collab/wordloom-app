@@ -36,6 +36,8 @@ import {
   normalizeVoiceId,
   getSpeechSpeed,
 } from '../voiceSettings';
+import { getSharedUserDataRepository } from '../storage/localUserDataRepository';
+import { resolveTranslationEndpoint } from '../api/wordloomApi';
 import {
   downloadVocabPack,
   fetchVocabAudioManifest,
@@ -222,6 +224,38 @@ export function bindReviewGamesController(params: {
   const safeWriteJson = (key: string, value: unknown): void => {
     try {
       win.localStorage.setItem(key, JSON.stringify(value));
+      const repo = getSharedUserDataRepository();
+      if (key === STORAGE_KEYS.READING_METRICS && isRecord(value)) {
+        repo.saveMetricsIfChanged({
+          words: typeof value.words === 'number' ? value.words : 0,
+          minutes: typeof value.minutes === 'number' ? value.minutes : 0,
+          pages: typeof value.pages === 'number' ? value.pages : 0,
+          lookups: typeof value.lookups === 'number' ? value.lookups : 0,
+          streak: typeof value.streak === 'number' ? value.streak : 0,
+          lastDay: typeof value.lastDay === 'string' ? value.lastDay : '',
+        });
+      } else if (key === STORAGE_KEYS.VOCABULARY_RECORDS && isRecord(value)) {
+        repo.syncChangedVocabularyBatch(
+          Object.entries(value)
+            .filter(([, raw]) => isRecord(raw))
+            .map(([k, raw]) => {
+              const rec = raw as Record<string, unknown>;
+              return {
+                wordKey: k,
+                displayWord: typeof rec.displayWord === 'string' ? rec.displayWord : k,
+                meaning: typeof rec.meaning === 'string' ? rec.meaning : '',
+                definition: typeof rec.definition === 'string' ? rec.definition : '',
+                pos: typeof rec.pos === 'string' ? rec.pos : '',
+                ipa: typeof rec.ipa === 'string' ? rec.ipa : '',
+                translationsByLang: isRecord(rec.translationsByLang)
+                  ? (rec.translationsByLang as Record<string, string>)
+                  : {},
+                srsState: isRecord(rec.srs) ? rec.srs : {},
+                isSaved: savedWords.has(k) || rec.isSaved === true,
+              };
+            })
+        );
+      }
     } catch {
       // storage unavailable
     }
@@ -2527,7 +2561,7 @@ export function bindReviewGamesController(params: {
     if (pending.length === 0) return;
 
     try {
-      const res = await fetch('/api/translate-batch', {
+      const res = await fetch(resolveTranslationEndpoint('/translate-batch'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2755,7 +2789,7 @@ export function bindReviewGamesController(params: {
         try {
           const controller = new AbortController();
           const timer = win.setTimeout(() => controller.abort(), 3200);
-          const res = await fetch('/api/translate', {
+          const res = await fetch(resolveTranslationEndpoint('/translate'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
@@ -2868,7 +2902,7 @@ export function bindReviewGamesController(params: {
         void (async () => {
           let phraseTrans = '';
           try {
-            const res = await fetch('/api/translate', {
+            const res = await fetch(resolveTranslationEndpoint('/translate'), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -3022,6 +3056,7 @@ export function bindReviewGamesController(params: {
       motherLanguage = langSelect.value || 'ar';
       try {
         win.localStorage.setItem(STORAGE_KEYS.LANGUAGE, motherLanguage);
+        getSharedUserDataRepository().saveSettings({ motherLanguage });
       } catch {
         // ignore
       }
@@ -3038,6 +3073,7 @@ export function bindReviewGamesController(params: {
     }
     try {
       win.localStorage.setItem(STORAGE_KEYS.VOICE, readerVoice);
+      getSharedUserDataRepository().saveSettings({ readerVoice });
     } catch {
       // ignore
     }
@@ -3055,6 +3091,7 @@ export function bindReviewGamesController(params: {
     }
     try {
       win.localStorage.setItem(STORAGE_KEYS.EMOTION, readerEmotion);
+      getSharedUserDataRepository().saveSettings({ readerEmotion });
     } catch {
       // ignore
     }

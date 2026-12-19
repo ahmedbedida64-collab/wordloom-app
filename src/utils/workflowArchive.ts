@@ -5,10 +5,12 @@ export const ARCHIVE_ROOT_DIR = 'wordloom-workflow';
 
 const EXCLUDED_DIR_SEGMENTS = new Set([
   'node_modules',
+  'vendor',
   'dist',
   'build',
   'coverage',
   '.git',
+  '.vscode',
   '.aistudio',
   '.playwright-cli',
   '.next',
@@ -18,7 +20,12 @@ const EXCLUDED_DIR_SEGMENTS = new Set([
   'tools',
 ]);
 
-const EXCLUDED_FILENAMES = new Set(['.ds_store', 'thumbs.db', 'server.js']);
+const EXCLUDED_FILENAMES = new Set([
+  '.ds_store',
+  'thumbs.db',
+  'server.js',
+  '.phpunit.result.cache',
+]);
 
 export interface WorkflowArchiveEntry {
   absolutePath: string;
@@ -56,7 +63,25 @@ export function isExcludedWorkflowPath(relativeInput: string): boolean {
     return true;
   }
 
-  if (lowerBase.endsWith('.log') || lowerBase.endsWith('.zip')) {
+  if (
+    lowerBase.endsWith('.log') ||
+    lowerBase.endsWith('.zip') ||
+    lowerBase.endsWith('.sqlite') ||
+    lowerBase.endsWith('.sqlite-journal') ||
+    lowerBase.endsWith('.sqlite-wal') ||
+    lowerBase.endsWith('.sqlite-shm')
+  ) {
+    return true;
+  }
+
+  if (
+    rel.startsWith('backend/storage/logs/') ||
+    rel === 'backend/storage/logs' ||
+    rel.startsWith('backend/storage/framework/') ||
+    rel === 'backend/storage/framework' ||
+    rel.startsWith('backend/bootstrap/cache/') ||
+    rel === 'backend/bootstrap/cache'
+  ) {
     return true;
   }
 

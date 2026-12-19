@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { ReaderView } from './components/ReaderView';
+import { getSharedUserDataRepository } from './storage/localUserDataRepository';
 import {
   type BookChapterData,
   type PreviewBook,
@@ -472,7 +473,7 @@ export default function App() {
   const [mood, setMood] = useState<WordloomMood>('white');
   const [graphicsMode, setGraphicsMode] = useState<GraphicsMode>(() => {
     try {
-      return window.localStorage.getItem('wordloom-graphics') === 'off' ? 'off' : 'on';
+      return getSharedUserDataRepository().getSettings().graphicsMode;
     } catch {
       return 'on';
     }
@@ -505,6 +506,7 @@ export default function App() {
     setGraphicsMode(nextMode);
     try {
       window.localStorage.setItem('wordloom-graphics', nextMode);
+      getSharedUserDataRepository().saveSettings({ graphicsMode: nextMode });
     } catch {
       // storage unavailable
     }

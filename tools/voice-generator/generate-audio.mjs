@@ -148,32 +148,98 @@ async function withRetries(label, fn) {
   throw lastError;
 }
 
+function findPackageJson(startFile, expectedName) {
+  let dir = path.dirname(startFile);
+  for (let i = 0; i < 6; i++) {
+    const candidate = path.join(dir, 'package.json');
+    if (fs.existsSync(candidate)) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+        if (!expectedName || pkg.name === expectedName) return { dir, pkg };
+      } catch {}
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
+function pickExportPath(target, conditions) {
+  if (!target) return null;
+  if (typeof target === 'string') return target;
+  if (Array.isArray(target)) {
+    for (const item of target) {
+      const picked = pickExportPath(item, conditions);
+      if (picked) return picked;
+    }
+    return null;
+  }
+  if (typeof target === 'object') {
+    for (const key of conditions) {
+      if (key in target) {
+        const picked = pickExportPath(target[key], conditions);
+        if (picked) return picked;
+      }
+    }
+  }
+  return null;
+}
+
+function resolveEsmEntry(req, pkgName, extraPaths = []) {
+  const cjsEntry = extraPaths.length ? req.resolve(pkgName, { paths: extraPaths }) : req.resolve(pkgName);
+  const found = findPackageJson(cjsEntry, pkgName);
+  if (found) {
+    const { dir, pkg } = found;
+    const rootExport = pkg.exports && typeof pkg.exports === 'object' && '.' in pkg.exports ? pkg.exports['.'] : pkg.exports;
+    const rel = pickExportPath(rootExport, ['node', 'import', 'default']) || (typeof pkg.module === 'string' ? pkg.module : null);
+    if (rel) {
+      const candidate = path.resolve(dir, rel);
+      if (fs.existsSync(candidate)) return { esmEntry: candidate, cjsEntry };
+    }
+  }
+  return { esmEntry: cjsEntry, cjsEntry };
+}
+
+function applyLocalModelEnv(envObj, localModelPath) {
+  envObj.allowLocalModels = true;
+  envObj.allowRemoteModels = false;
+  envObj.localModelPath = localModelPath;
+}
+
 async function loadPrivateKokoro() {
   const kokoroDir = getArg('--kokoro-dir', process.env.KOKORO_MODULE_DIR || '');
   try {
-    const req = kokoroDir
-      ? createRequire(path.join(path.resolve(kokoroDir), 'package.json'))
-      : null;
+    const req = createRequire(kokoroDir ? path.join(path.resolve(kokoroDir), 'package.json') : import.meta.url);
+    const { esmEntry: kokoroEntry } = resolveEsmEntry(req, 'kokoro-js');
     if (LOCAL_MODEL_DIR) {
-      const hfEntry = req ? req.resolve('@huggingface/transformers') : '@huggingface/transformers';
-      const hfUrl = req ? pathToFileURL(hfEntry).href : hfEntry;
-      const { env } = await import(hfUrl);
-      env.allowLocalModels = true;
-      env.allowRemoteModels = false;
-      env.localModelPath = path.resolve(LOCAL_MODEL_DIR).replace(/\/?$/, '/');
+      const localModelPath = path.resolve(LOCAL_MODEL_DIR).replace(/\/?$/, '/');
+      const { esmEntry: hfEsmEntry, cjsEntry: hfCjsEntry } = resolveEsmEntry(req, '@huggingface/transformers', [path.dirname(kokoroEntry)]);
+      let configured = false;
+      const hfMod = await import(pathToFileURL(hfEsmEntry).href);
+      const hfEnv = hfMod.env ?? hfMod.default?.env;
+      if (hfEnv && typeof hfEnv === 'object') {
+        applyLocalModelEnv(hfEnv, localModelPath);
+        configured = true;
+      }
+      if (hfCjsEntry !== hfEsmEntry) {
+        try {
+          const hfCjsMod = req(hfCjsEntry);
+          const cjsEnv = hfCjsMod?.env ?? hfCjsMod?.default?.env;
+          if (cjsEnv && typeof cjsEnv === 'object') {
+            applyLocalModelEnv(cjsEnv, localModelPath);
+            configured = true;
+          }
+        } catch {}
+      }
+      if (!configured) {
+        throw new Error('Could not locate transformers env export in ' + hfEsmEntry);
+      }
     }
-    let mod;
-    if (req) {
-      const entryPath = req.resolve('kokoro-js');
-      mod = await import(pathToFileURL(entryPath).href);
-    } else {
-      mod = await import('kokoro-js');
-    }
+    const mod = await import(pathToFileURL(kokoroEntry).href);
     return await mod.KokoroTTS.from_pretrained(MODEL_ID, { dtype: 'q8', device: 'cpu' });
   } catch (err) {
-    console.error(
-      'Private generator requires kokoro-js installed in a separate tool environment outside the published app (pass --kokoro-dir /path/to/private-dir).'
-    );
+    console.error('Private generator requires kokoro-js installed in a separate tool environment outside the published app (pass --kokoro-dir /path/to/private-dir).');
     throw err;
   }
 }

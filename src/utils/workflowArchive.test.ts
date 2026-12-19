@@ -25,6 +25,14 @@ test('isExcludedWorkflowPath excludes build artifacts, secrets, and verification
   assert.equal(isExcludedWorkflowPath('../outside.txt'), true);
   assert.equal(isExcludedWorkflowPath('server.js'), true);
   assert.equal(isExcludedWorkflowPath('public/assets/aistudio/AI_STUDIO_UPLOAD_b89e45fc.txt'), true);
+  assert.equal(isExcludedWorkflowPath('backend/vendor/laravel/framework/src/index.php'), true);
+  assert.equal(isExcludedWorkflowPath('backend/.env'), true);
+  assert.equal(isExcludedWorkflowPath('backend/storage/logs/laravel.log'), true);
+  assert.equal(isExcludedWorkflowPath('backend/storage/framework/cache/data'), true);
+  assert.equal(isExcludedWorkflowPath('backend/bootstrap/cache/services.php'), true);
+  assert.equal(isExcludedWorkflowPath('backend/database/database.sqlite'), true);
+  assert.equal(isExcludedWorkflowPath('.vscode/settings.json'), true);
+  assert.equal(isExcludedWorkflowPath('backend/.phpunit.result.cache'), true);
 });
 
 test('isExcludedWorkflowPath keeps required project source, config, and public workflow assets', () => {
@@ -39,6 +47,10 @@ test('isExcludedWorkflowPath keeps required project source, config, and public w
   assert.equal(isExcludedWorkflowPath('src/App.tsx'), false);
   assert.equal(isExcludedWorkflowPath('public/assets/aistudio/index_bc43a451.html'), false);
   assert.equal(isExcludedWorkflowPath('public/assets/aistudio/sw_e7e078bf.js'), false);
+  assert.equal(isExcludedWorkflowPath('backend/app/Models/User.php'), false);
+  assert.equal(isExcludedWorkflowPath('backend/routes/api.php'), false);
+  assert.equal(isExcludedWorkflowPath('backend/database/migrations/2026_12_19_210000_create_wordloom_sync_tables.php'), false);
+  assert.equal(isExcludedWorkflowPath('backend/.env.example'), false);
 });
 
 test('toArchiveEntryName nests clean relative paths inside ARCHIVE_ROOT_DIR', () => {
