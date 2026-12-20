@@ -8,7 +8,6 @@ export interface BookSoundProfile {
   shortLabel: string;
   gender: SoundGender;
   voicePresetId: VoicePresetId;
-  previewText: string;
 }
 
 export interface EmotionProfile {
@@ -16,23 +15,18 @@ export interface EmotionProfile {
   shortLabel: string;
 }
 
-const NARRATOR_PREVIEW =
-  'Every page holds a thought worth keeping. Read slowly enough to hear the shape of each sentence, and let the meaning settle naturally. Clear, calm, and present: that is how a good narrator brings a story to life.';
-
 export const SOUND_PROFILES: readonly BookSoundProfile[] = [
   {
     id: 'clara-female-human',
     shortLabel: 'Female · Clara',
     gender: 'female',
     voicePresetId: 'af_heart',
-    previewText: NARRATOR_PREVIEW,
   },
   {
     id: 'marcus-male-human',
     shortLabel: 'Male · Marcus',
     gender: 'male',
     voicePresetId: 'am_michael',
-    previewText: NARRATOR_PREVIEW,
   },
 ];
 

@@ -1,5 +1,6 @@
 import { wordKey } from '../../utils/reviewGames';
 import {
+  type AudioVoiceKey,
   type BookAudioEntry,
   type VocabAudioManifest,
   type VocabWordIndexMap,
@@ -51,6 +52,13 @@ export interface AudioStorageSummary {
   totalCachedBytes: number;
   quotaBytes: number | null;
   usageBytes: number | null;
+}
+
+export function isDownloadedBookAudioForVoice(
+  meta: Pick<DownloadedBookMeta, 'voice'> | null | undefined,
+  voice: AudioVoiceKey
+): boolean {
+  return meta?.voice === voice;
 }
 
 let cachedVocabIndex: VocabWordIndexMap | null = null;
@@ -223,10 +231,14 @@ export async function downloadBookAudio(
   };
 
   const current = readJsonStorage<Record<string, DownloadedBookMeta>>(BOOKS_META_KEY, {});
+  const previous = current[entry.id];
   current[entry.id] = meta;
   if (!writeJsonStorage(BOOKS_META_KEY, current)) {
     await cache.delete(url);
     throw new Error('Device storage is full or unavailable. Could not save download metadata.');
+  }
+  if (previous?.url && previous.url !== url) {
+    await cache.delete(previous.url);
   }
 
   return meta;
@@ -284,6 +296,7 @@ export async function downloadVocabPack(
   }
 
   const cache = await window.caches.open(AUDIO_CACHE_NAME);
+  const previousMeta = getDownloadedVocabMeta();
   const expectedTotal =
     manifest.totalBytes + (manifest.indexBytes ?? 0) ||
     manifest.files.reduce((sum, f) => sum + f.bytes, 0);
@@ -377,6 +390,15 @@ export async function downloadVocabPack(
   if (!writeJsonStorage(VOCAB_META_KEY, meta)) {
     throw new Error('Could not save vocabulary pack metadata in browser storage.');
   }
+  if (previousMeta && isCacheApiAvailable()) {
+    const currentUrls = new Set([indexUrl, ...savedFiles.map((file) => file.url)]);
+    if (!currentUrls.has(previousMeta.indexUrl)) {
+      await cache.delete(previousMeta.indexUrl);
+    }
+    for (const file of previousMeta.files) {
+      if (!currentUrls.has(file.url)) await cache.delete(file.url);
+    }
+  }
 
   cachedVocabIndex = parsedIndex;
   cachedVocabVersion = manifest.version;
@@ -443,10 +465,21 @@ export function stopOfflineVocabPlayback(): void {
 
 export async function playOfflineVocabWord(
   rawWord: string,
-  options: { signal?: AbortSignal; rate?: number; onEnd?: () => void; onError?: (msg: string) => void } = {}
+  options: {
+    signal?: AbortSignal;
+    rate?: number;
+    expectedVoice?: AudioVoiceKey;
+    onEnd?: () => void;
+    onError?: (msg: string) => void;
+  } = {}
 ): Promise<{ found: boolean; played: boolean; error?: string }> {
   const norm = wordKey(rawWord);
   if (!norm) return { found: false, played: false };
+
+  const vocabMeta = getDownloadedVocabMeta();
+  if (!vocabMeta || (options.expectedVoice && vocabMeta.voice !== options.expectedVoice)) {
+    return { found: false, played: false };
+  }
 
   const loaded = await loadCachedVocabIndex();
   if (!loaded) return { found: false, played: false };

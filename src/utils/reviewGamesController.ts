@@ -40,7 +40,8 @@ import { getSharedUserDataRepository } from '../storage/localUserDataRepository'
 import { resolveTranslationEndpoint } from '../api/wordloomApi';
 import {
   downloadVocabPack,
-  fetchVocabAudioManifest,
+  fetchAvailableBookAudioCatalog,
+  fetchAvailableVocabAudioCatalog,
   formatByteSize,
   getAudioManifestStatus,
   getAudioStorageSummary,
@@ -51,7 +52,8 @@ import {
   speakText as speakWordloomText,
   speakWord as speakWordloomWord,
   stopAllVoicePlayback,
-  type VocabAudioManifest,
+  resolveAudioAssetUrl,
+  type AvailableVocabAudioCatalog,
 } from '../features/audio/wordloomVoiceReader';
 
 export type ReviewStageId = 'flashcard-stage' | 'match-it-app' | 'ttw-stage';
@@ -491,7 +493,6 @@ export function bindReviewGamesController(params: {
   const dictionaryListeners = new Set<(snapshot: DictionaryLookupSnapshot | null) => void>();
   let isDictionaryOpen = false;
   let narratorPreviewAudio: HTMLAudioElement | null = null;
-  let narratorPreviewUrl = '';
   let narratorSpeechController: AbortController | null = null;
   let narratorSpeechRequestId = 0;
   let narratorSpeakingElement: HTMLElement | null = null;
@@ -506,7 +507,12 @@ export function bindReviewGamesController(params: {
 
   const updateNarratorButton = () => {
     const label = doc.querySelector('#preview-voice-text');
-    if (label) label.textContent = 'Test Voice';
+    if (label) {
+      label.textContent =
+        narratorPreviewAudio && !narratorPreviewAudio.paused && !narratorPreviewAudio.ended
+          ? 'Stop preview'
+          : 'Test Voice';
+    }
   };
 
   const stopNarratorPreview = () => {
@@ -518,12 +524,14 @@ export function bindReviewGamesController(params: {
     narratorSpeakingElement = null;
     if (narratorPreviewAudio) {
       narratorPreviewAudio.pause();
+      narratorPreviewAudio.onplay = null;
+      narratorPreviewAudio.onended = null;
+      narratorPreviewAudio.ontimeupdate = null;
+      narratorPreviewAudio.onerror = null;
       narratorPreviewAudio.removeAttribute('src');
       narratorPreviewAudio.load();
     }
     narratorPreviewAudio = null;
-    if (narratorPreviewUrl) URL.revokeObjectURL(narratorPreviewUrl);
-    narratorPreviewUrl = '';
   };
 
   type LocalSpeechOptions = {
@@ -531,6 +539,7 @@ export function bindReviewGamesController(params: {
     onError?: (message: string) => void;
     onProgress?: (progress: { progress: number | null; file?: string; status?: string }) => void;
     rate?: number;
+    voicePresetId?: 'af_heart' | 'am_michael';
     speakingEl?: HTMLElement;
     speakingClass?: string;
   };
@@ -559,6 +568,7 @@ export function bindReviewGamesController(params: {
               signal: controller.signal,
               rate,
               preferredGender: profile.gender,
+              voicePresetId: profile.voicePresetId,
             })
           : await speakWordloomText(text, {
               signal: controller.signal,
@@ -585,18 +595,72 @@ export function bindReviewGamesController(params: {
     }
   };
 
-  const playNarratorPreview = async () => {
+  const playNarratorPreview = async (): Promise<boolean> => {
+    if (narratorPreviewAudio && !narratorPreviewAudio.paused && !narratorPreviewAudio.ended) {
+      stopNarratorPreview();
+      setNarratorStatus('Voice preview stopped.');
+      updateNarratorButton();
+      return false;
+    }
+
+    stopNarratorPreview();
+    const requestId = narratorSpeechRequestId;
     const profile = getSoundById(readerVoice);
     const button = doc.querySelector('#preview-voice-btn') as HTMLButtonElement | null;
     if (button) button.disabled = true;
-    setNarratorStatus('Checking local device voice for preview…');
-    const played = await playWordloomSpeech(profile.previewText, 'text', {
-      onEnd: () => setNarratorStatus(`Finished the local voice preview (${profile.shortLabel.split(' · ').at(-1)} preference).`),
-      onError: (message) => setNarratorStatus(message, true),
-    });
-    if (button) button.disabled = false;
-    updateNarratorButton();
-    if (played) setNarratorStatus(`Played sample using your device’s local English voice.`);
+    setNarratorStatus(`Loading ${profile.shortLabel.split(' · ').at(-1)} audio sample…`);
+
+    try {
+      const catalog = await fetchAvailableBookAudioCatalog(profile.voicePresetId);
+      if (requestId !== narratorSpeechRequestId) return false;
+      const sample = catalog
+        ? Object.values(catalog.manifest.books)
+            .filter((entry) => entry.durationSec > 0)
+            .sort((a, b) => a.durationSec - b.durationSec)[0]
+        : null;
+      const url = sample && catalog ? resolveAudioAssetUrl(sample.path, catalog.baseUrl) : '';
+      if (!sample || !url) {
+        throw new Error('No audiobook sample is available for this narrator.');
+      }
+
+      const audio = new Audio(url);
+      audio.preload = 'metadata';
+      narratorPreviewAudio = audio;
+      const finishPreview = (message: string, isError = false) => {
+        if (requestId !== narratorSpeechRequestId) return;
+        stopNarratorPreview();
+        setNarratorStatus(message, isError);
+        updateNarratorButton();
+      };
+      audio.onplay = () => {
+        if (requestId !== narratorSpeechRequestId) return;
+        if (button) button.disabled = false;
+        setNarratorStatus(`Playing ${profile.shortLabel.split(' · ').at(-1)} sample: ${sample.id}.`);
+        updateNarratorButton();
+      };
+      audio.ontimeupdate = () => {
+        if (audio.currentTime >= 8) finishPreview('Voice sample finished.');
+      };
+      audio.onended = () => finishPreview('Voice sample finished.');
+      audio.onerror = () =>
+        finishPreview('Could not play the selected narrator sample. Check the audio files and try again.', true);
+      await audio.play();
+      if (button) button.disabled = false;
+      updateNarratorButton();
+      return true;
+    } catch (error) {
+      if (requestId === narratorSpeechRequestId) {
+        stopNarratorPreview();
+        setNarratorStatus(
+          error instanceof Error ? error.message : 'Could not load the narrator sample.',
+          true
+        );
+        updateNarratorButton();
+      }
+      return false;
+    } finally {
+      if (button) button.disabled = false;
+    }
   };
 
   const soundReader = Object.freeze({
@@ -607,7 +671,7 @@ export function bindReviewGamesController(params: {
     },
     previewVoice: async (profileId = readerVoice) => {
       readerVoice = normalizeVoiceId(profileId);
-      return playWordloomSpeech(getSoundById(readerVoice).previewText, 'text');
+      return playNarratorPreview();
     },
     speak: (text: string, options?: LocalSpeechOptions) => playWordloomSpeech(text, 'text', options),
     speakWord: (word: string, options?: LocalSpeechOptions) => playWordloomSpeech(word, 'word', options),
@@ -628,7 +692,8 @@ export function bindReviewGamesController(params: {
 
   // Offline Audio & Storage panel inside #settings-sound-section
   let vocabDownloadController: AbortController | null = null;
-  let cachedVocabManifestRef: VocabAudioManifest | null = null;
+  let cachedVocabCatalogRef: AvailableVocabAudioCatalog | null = null;
+  let cachedVocabBaseUrl = '';
 
   const ensureVoiceStoragePanel = (): HTMLElement | null => {
     const soundSection = doc.querySelector('#settings-sound-section') as HTMLElement | null;
@@ -709,29 +774,35 @@ export function bindReviewGamesController(params: {
   const renderVoiceStoragePanel = async (vocabProgressText = '') => {
     const panel = ensureVoiceStoragePanel();
     if (!panel) return;
-    const [summary, localStatus, vocabManifest] = await Promise.all([
+    const [summary, localStatus, vocabCatalog, bookCatalog] = await Promise.all([
       getAudioStorageSummary(),
       getLocalDeviceVoiceStatus({ preferredGender: getSoundById(readerVoice).gender }),
-      getAudioManifestStatus().configured ? fetchVocabAudioManifest() : Promise.resolve(null),
+      fetchAvailableVocabAudioCatalog(getSoundById(readerVoice).voicePresetId),
+      fetchAvailableBookAudioCatalog(getSoundById(readerVoice).voicePresetId),
     ]);
-    cachedVocabManifestRef = vocabManifest;
+    cachedVocabCatalogRef = vocabCatalog;
+    cachedVocabBaseUrl = vocabCatalog?.baseUrl ?? '';
     const manifestStatus = getAudioManifestStatus();
 
-    const vocabInstalled = summary.vocab;
+    const selectedAudioVoice = getSoundById(readerVoice).voicePresetId;
+    const vocabInstalled =
+      summary.vocab?.voice === selectedAudioVoice ? summary.vocab : null;
     const vocabActionHtml = vocabInstalled
       ? `<button type="button" class="wv-btn" data-wv-action="remove-vocab">Remove pack</button>`
       : vocabDownloadController
         ? `<button type="button" class="wv-btn" data-wv-action="cancel-vocab">Cancel</button>`
-        : vocabManifest
-          ? `<button type="button" class="wv-btn" data-wv-action="download-vocab">Download (${escapeHtml(formatByteSize(vocabManifest.totalBytes + (vocabManifest.indexBytes ?? 0)))})</button>`
-          : `<button type="button" class="wv-btn" disabled>Not published</button>`;
+        : vocabCatalog
+          ? `<button type="button" class="wv-btn" data-wv-action="download-vocab">${summary.vocab ? 'Switch' : 'Download'} (${escapeHtml(formatByteSize(vocabCatalog.manifest.totalBytes + (vocabCatalog.manifest.indexBytes ?? 0)))})</button>`
+          : summary.vocab
+            ? `<button type="button" class="wv-btn" data-wv-action="remove-vocab">Remove pack</button>`
+            : `<button type="button" class="wv-btn" disabled>Not published</button>`;
 
     const vocabDesc = vocabInstalled
       ? `Installed offline · ${escapeHtml(formatByteSize(vocabInstalled.totalBytes))} (${vocabInstalled.wordCount.toLocaleString()} words, ${escapeHtml(vocabInstalled.voiceLabel)})`
       : vocabProgressText
         ? escapeHtml(vocabProgressText)
-        : vocabManifest
-          ? `One-time download · ${escapeHtml(formatByteSize(vocabManifest.totalBytes + (vocabManifest.indexBytes ?? 0)))} (${vocabManifest.wordCount.toLocaleString()} words)`
+        : vocabCatalog
+          ? `${summary.vocab ? `Installed offline for ${escapeHtml(summary.vocab.voiceLabel)} · ` : 'One-time download · '}${escapeHtml(formatByteSize(vocabCatalog.manifest.totalBytes + (vocabCatalog.manifest.indexBytes ?? 0)))} (${vocabCatalog.manifest.wordCount.toLocaleString()} words, ${escapeHtml(vocabCatalog.source === 'local' ? 'local catalog' : 'streaming catalog')})`
           : manifestStatus.configured
             ? 'Vocabulary manifest not available yet.'
             : 'Pre-generated audio CDN not configured yet (set VITE_AUDIO_CDN_URL).';
@@ -756,6 +827,11 @@ export function bindReviewGamesController(params: {
       summary.quotaBytes !== null
         ? `Cached audio: ${formatByteSize(summary.totalCachedBytes)} · Browser quota approx. ${formatByteSize(summary.quotaBytes)}`
         : `Cached audio: ${formatByteSize(summary.totalCachedBytes)}`;
+    const bookCatalogDesc = bookCatalog
+      ? `${Object.keys(bookCatalog.manifest.books).length} audiobooks available · ${bookCatalog.source === 'local' ? 'local library' : 'streaming catalog'} · ${escapeHtml(bookCatalog.manifest.voiceLabel)} · ${escapeHtml(formatByteSize(bookCatalog.manifest.totalBytes ?? 0))}`
+      : manifestStatus.configured
+        ? 'Book audio catalog is not available right now.'
+        : 'No local audiobook catalog found. Add the downloaded voice-assets collection to enable audiobook playback.';
 
     panel.innerHTML = `
       <div class="wv-row">
@@ -764,6 +840,18 @@ export function bindReviewGamesController(params: {
           <div class="wv-muted">${vocabDesc}</div>
         </div>
         ${vocabActionHtml}
+      </div>
+      <div>
+        <div class="wv-title">Audiobook Catalog</div>
+        <div class="wv-muted">${bookCatalogDesc}</div>
+      </div>
+      <div>
+        <div class="wv-title">Vocabulary Audio Catalog</div>
+        <div class="wv-muted">${vocabCatalog
+          ? `${vocabCatalog.manifest.wordCount.toLocaleString()} words · ${vocabCatalog.source === 'local' ? 'local catalog' : 'streaming catalog'} · ${escapeHtml(vocabCatalog.manifest.voiceLabel)}`
+          : manifestStatus.configured
+            ? 'Vocabulary audio catalog is not available right now.'
+            : 'No vocabulary audio catalog is available for this narrator.'}</div>
       </div>
       <div>
         <div class="wv-title" style="margin-bottom:4px;">Downloaded Books (${summary.books.length})</div>
@@ -3082,6 +3170,7 @@ export function bindReviewGamesController(params: {
     }).SoundReader;
     soundReader?.setVoiceProfile?.(readerVoice);
     syncVoiceControlsUI();
+    void renderVoiceStoragePanel();
   };
 
   const applySelectedEmotion = (nextEmotionId: string) => {
@@ -3132,11 +3221,12 @@ export function bindReviewGamesController(params: {
     const wvActionBtn = target.closest('[data-wv-action]') as HTMLButtonElement | null;
     if (wvActionBtn) {
       const action = wvActionBtn.dataset.wvAction;
-      if (action === 'download-vocab' && cachedVocabManifestRef && !vocabDownloadController) {
+      if (action === 'download-vocab' && cachedVocabCatalogRef && !vocabDownloadController) {
         const controller = new AbortController();
         vocabDownloadController = controller;
         void renderVoiceStoragePanel('Starting vocabulary pack download…');
-        void downloadVocabPack(cachedVocabManifestRef, {
+        void downloadVocabPack(cachedVocabCatalogRef.manifest, {
+          baseUrl: cachedVocabBaseUrl,
           signal: controller.signal,
           onProgress: (p) => {
             if (vocabDownloadController !== controller) return;

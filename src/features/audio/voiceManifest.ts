@@ -63,6 +63,10 @@ export interface AudioManifestStatus {
   usesDevR2Url: boolean;
 }
 
+export function getLocalVoiceAssetBaseUrl(voice: AudioVoiceKey): string {
+  return voice === 'am_michael' ? '/voice-assets/marcus' : '/voice-assets/clara';
+}
+
 const DEFAULT_BOOK_MANIFEST_FILE = 'books-manifest.json';
 const DEFAULT_VOCAB_MANIFEST_FILE = 'vocab-manifest.json';
 
@@ -134,6 +138,7 @@ export function validateBookAudioManifest(raw: unknown): BookAudioManifest | nul
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
   const version = typeof obj.version === 'string' && obj.version.trim() ? obj.version.trim() : '';
+  if (obj.voice !== undefined && obj.voice !== 'am_michael' && obj.voice !== 'af_heart') return null;
   const voice: AudioVoiceKey = obj.voice === 'am_michael' ? 'am_michael' : 'af_heart';
   const voiceLabel =
     typeof obj.voiceLabel === 'string' && obj.voiceLabel.trim()
@@ -187,6 +192,7 @@ export function validateVocabAudioManifest(raw: unknown): VocabAudioManifest | n
   const obj = raw as Record<string, unknown>;
   const version = typeof obj.version === 'string' && obj.version.trim() ? obj.version.trim() : '';
   const indexPath = typeof obj.indexPath === 'string' ? obj.indexPath.trim() : '';
+  if (obj.voice !== undefined && obj.voice !== 'am_michael' && obj.voice !== 'af_heart') return null;
   const voice: AudioVoiceKey = obj.voice === 'am_michael' ? 'am_michael' : 'af_heart';
   const voiceLabel =
     typeof obj.voiceLabel === 'string' && obj.voiceLabel.trim()

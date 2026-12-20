@@ -25,6 +25,7 @@ import {
   formatAudioDuration,
   formatByteSize,
   getDownloadedBookMeta,
+  isDownloadedBookAudioForVoice,
   removeBookAudio,
   resolveBookAudioSource,
   speakText,
@@ -166,6 +167,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const [bookAudioLoading, setBookAudioLoading] = useState(false);
   const [bookAudioKind, setBookAudioKind] = useState<'offline' | 'stream' | 'unavailable'>('unavailable');
   const [bookAudioEntry, setBookAudioEntry] = useState<BookAudioEntry | null>(null);
+  const [bookAudioBaseUrl, setBookAudioBaseUrl] = useState('');
   const [bookManifestVersion, setBookManifestVersion] = useState('');
   const [downloadedMeta, setDownloadedMeta] = useState<DownloadedBookMeta | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -190,6 +192,16 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const theme = MOOD_SURFACE[mood];
   const currentChapter = chapters[pageIndex];
   const paragraphs = currentChapter?.paragraphs ?? [];
+
+  const getSelectedBookAudioVoice = () => {
+    try {
+      return getSoundById(
+        normalizeVoiceId(getSharedUserDataRepository().getSettings().readerVoice)
+      ).voicePresetId;
+    } catch {
+      return getSoundById().voicePresetId;
+    }
+  };
 
   const cleanupBookAudioElement = useCallback(() => {
     const audio = bookAudioRef.current;
@@ -233,20 +245,31 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     if (isCustomBook) {
       setDownloadedMeta(null);
       setBookAudioEntry(null);
+      setBookAudioBaseUrl('');
+      setBookManifestVersion('');
       setBookAudioKind('unavailable');
       setBookAudioOpen(false);
       return;
     }
+    setBookAudioEntry(null);
+    setBookAudioBaseUrl('');
+    setBookManifestVersion('');
     const existing = getDownloadedBookMeta(book.id);
-    setDownloadedMeta(existing);
-    if (existing) {
-      setDuration(existing.durationSec || 0);
+    const matchingVoiceDownload = isDownloadedBookAudioForVoice(
+      existing,
+      getSelectedBookAudioVoice()
+    )
+      ? existing
+      : null;
+    setDownloadedMeta(matchingVoiceDownload);
+    if (matchingVoiceDownload) {
+      setDuration(matchingVoiceDownload.durationSec || 0);
       setBookAudioKind('offline');
     } else {
       setDuration(0);
       setBookAudioKind('unavailable');
     }
-    setBookAudioOpen(Boolean(existing));
+    setBookAudioOpen(Boolean(matchingVoiceDownload));
     setCurrentTime(0);
     setNarrationMessage('');
     return () => {
@@ -278,9 +301,13 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     setNarrationMessage('Checking Wordloom Voice audio…');
 
     try {
-      const source = await resolveBookAudioSource(book.id, { isCustom: false });
+      const source = await resolveBookAudioSource(book.id, {
+        isCustom: false,
+        voice: getSelectedBookAudioVoice(),
+      });
       setBookAudioKind(source.kind);
       setBookAudioEntry(source.entry);
+      setBookAudioBaseUrl(source.baseUrl);
       setBookManifestVersion(source.manifestVersion);
       if (source.downloaded) setDownloadedMeta(source.downloaded);
 
@@ -330,10 +357,16 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
       if (source.entry?.durationSec) setDuration(source.entry.durationSec);
       await audio.play();
-    } catch {
+    } catch (error) {
       setBookAudioLoading(false);
       setBookAudioPlaying(false);
-      setNarrationMessage('Tap Listen again to start audio playback.');
+      setNarrationMessage(
+        error instanceof DOMException && error.name === 'NotAllowedError'
+          ? 'Tap Listen again to allow audio playback.'
+          : error instanceof Error
+            ? `Could not start book audio: ${error.message}`
+            : 'Could not start book audio. Check the audio file and try again.'
+      );
     }
   };
 
@@ -369,21 +402,26 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     try {
       let entry = bookAudioEntry;
       let version = bookManifestVersion;
+      let baseUrl = bookAudioBaseUrl;
       if (!entry || !entry.path) {
         const source = await resolveBookAudioSource(book.id, {
           isCustom: false,
           signal: controller.signal,
+          voice: getSelectedBookAudioVoice(),
         });
         if (source.kind !== 'stream' || !source.entry) {
           throw new Error(source.reason || 'Book audio is not available for offline download yet.');
         }
         entry = source.entry;
         version = source.manifestVersion;
+        baseUrl = source.baseUrl;
         setBookAudioEntry(entry);
+        setBookAudioBaseUrl(source.baseUrl);
         setBookManifestVersion(version);
       }
 
       const meta = await downloadBookAudio(entry, book.title, version, {
+        baseUrl,
         signal: controller.signal,
         onProgress: (p) => {
           setDownloadPercent(p.percent);
@@ -505,6 +543,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         signal: controller.signal,
         rate: 0.9,
         preferredGender: profile.gender,
+        voicePresetId: profile.voicePresetId,
       });
       if (controller.signal.aborted) return;
       if (outcome.played) {

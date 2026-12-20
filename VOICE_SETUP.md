@@ -1,20 +1,21 @@
 # Wordloom Voice
 
-Wordloom Voice uses a quantized ONNX speech model, tokenizer, and the selected voice presets stored in `public/models/`. The browser loads these files from Wordloom's own origin and generates speech locally in a Web Worker. The worker disables remote model loading, so speech synthesis needs no backend, API key, or TTS service.
+Wordloom uses pre-generated audio from the local `voice-assets` collection for built-in books and vocabulary. The collection is kept outside the published app bundle; `server.ts` serves it from `/voice-assets` during local development. Clara uses `voice-assets/clara`, and Marcus uses `voice-assets/marcus`.
 
-## Narrator presets
+## Settings and playback
 
-- **Clara** uses the `af_heart` American English preset.
-- **Marcus** uses the `am_michael` American English preset.
+- **Test Voice** plays an eight-second sample from the shortest audiobook in the selected narrator's catalog.
+- Built-in books can stream their selected narrator audio or be saved for offline listening.
+- The settings page lists the available book and vocabulary catalogs. The vocabulary pack can be installed for offline word pronunciation.
+- Custom and imported books use an installed local English voice from the device. Their text is not sent to a speech service.
+- Offline audio is stored in browser Cache storage and can be removed in Settings. Browser storage can be evicted when device space is low.
 
-These are Wordloom display names mapped to bundled voice presets, not custom-trained voices. Both use the single **Gentle** pace setting.
+## Audio data
 
-## Download and use
+Each narrator directory contains `books-manifest.json`, `vocab-manifest.json`, and the MP3 files they reference. The reader validates the selected voice in each manifest and checks audiobook checksums during offline downloads. To test audio locally, keep the downloaded collection at the repository root as `voice-assets/clara` and `voice-assets/marcus`.
 
-Select **Test Voice** or start reading. The model files are included in the app distribution; first speech loads them from Wordloom's own origin. A website visitor receives the model files from your site, and a downloaded project archive includes them under `public/models/`.
+For production, publish the selected audio collection to a static audio host or configure `VITE_AUDIO_CDN_URL` to a host containing the same manifests and relative paths. Do not copy the full collection into the web app build or commit it to the repository.
 
-Speech generation works offline when Wordloom and its bundled assets are available locally. Other features, including translation and workflow downloads, have separate network requirements.
+## Private audio generation
 
-## Third-party notice
-
-Wordloom Voice uses `kokoro-js` and the ONNX Community model listed in [MODEL_NOTICE.md](public/models/onnx-community/Kokoro-82M-v1.0-ONNX/MODEL_NOTICE.md).
+`tools/voice-generator/` contains the separate, private generation workflow. It requires `kokoro-js` and `ffmpeg`/`ffprobe` in a separate environment. Generated output is not part of the published app; follow `tools/voice-generator/README.md` and check source-text and voice-model distribution rights before publishing audio.

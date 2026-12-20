@@ -18,6 +18,7 @@ const EXCLUDED_DIR_SEGMENTS = new Set([
   'tmp',
   'temp',
   'tools',
+  'voice-assets',
 ]);
 
 const EXCLUDED_FILENAMES = new Set([

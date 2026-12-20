@@ -4,7 +4,9 @@ import {
   formatAudioDuration,
   formatByteSize,
   getAudioManifestStatus,
+  getLocalVoiceAssetBaseUrl,
   isR2DevUrl,
+  clearAudioManifestCaches,
   normalizeAudioBaseUrl,
   normalizeVocabIndex,
   resolveAudioAssetUrl,
@@ -12,6 +14,11 @@ import {
   validateVocabAudioManifest,
 } from './voiceManifest';
 import { filterLocalEnglishVoices, scoreLocalVoice } from './localDeviceVoice';
+import { isDownloadedBookAudioForVoice } from './offlineAudioStore';
+import {
+  fetchAvailableBookAudioCatalog,
+  fetchAvailableVocabAudioCatalog,
+} from './wordloomVoiceReader';
 
 test('normalizeAudioBaseUrl accepts https custom domain and rejects credentials or bad schemes', () => {
   assert.equal(normalizeAudioBaseUrl('https://audio.wordloom.example/'), 'https://audio.wordloom.example');
@@ -25,6 +32,65 @@ test('isR2DevUrl flags rate-limited r2.dev development URLs and allows custom do
   assert.equal(isR2DevUrl('https://pub-123456.r2.dev'), true);
   assert.equal(isR2DevUrl('https://audio.wordloom.example'), false);
   assert.equal(getAudioManifestStatus('https://pub-123456.r2.dev').usesDevR2Url, true);
+});
+
+test('local audiobook asset roots follow the selected narrator voice', () => {
+  assert.equal(getLocalVoiceAssetBaseUrl('af_heart'), '/voice-assets/clara');
+  assert.equal(getLocalVoiceAssetBaseUrl('am_michael'), '/voice-assets/marcus');
+});
+
+test('downloaded book audio is only reused for its narrator voice', () => {
+  assert.equal(isDownloadedBookAudioForVoice({ voice: 'af_heart' }, 'af_heart'), true);
+  assert.equal(isDownloadedBookAudioForVoice({ voice: 'af_heart' }, 'am_michael'), false);
+  assert.equal(isDownloadedBookAudioForVoice(null, 'af_heart'), false);
+});
+
+test('local book and vocabulary catalogs resolve from the selected narrator data', async (t) => {
+  clearAudioManifestCaches();
+  const requestedUrls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    requestedUrls.push(url);
+    const voice = url.includes('/marcus/') ? 'am_michael' : 'af_heart';
+    const manifest = url.endsWith('books-manifest.json')
+      ? {
+          version: 'test',
+          voice,
+          books: {
+            sample: {
+              id: 'sample',
+              path: `books/${voice}/sample.mp3`,
+              durationSec: 8,
+              bytes: 1024,
+            },
+          },
+        }
+      : {
+          version: 'test',
+          voice,
+          wordCount: 1,
+          totalBytes: 1024,
+          indexPath: `vocab/${voice}/index.json`,
+          files: [{ id: 'sample', path: `vocab/${voice}/sample.mp3`, bytes: 1024 }],
+        };
+    return new Response(JSON.stringify(manifest), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  try {
+    const books = await fetchAvailableBookAudioCatalog('am_michael');
+    const vocabulary = await fetchAvailableVocabAudioCatalog('am_michael');
+    assert.equal(books?.source, 'local');
+    assert.equal(books?.manifest.voice, 'am_michael');
+    assert.equal(books?.baseUrl, '/voice-assets/marcus');
+    assert.equal(vocabulary?.source, 'local');
+    assert.equal(vocabulary?.manifest.voice, 'am_michael');
+    assert.ok(requestedUrls.every((url) => url.includes('/voice-assets/marcus/')));
+  } finally {
+    clearAudioManifestCaches();
+  }
 });
 
 test('resolveAudioAssetUrl joins safe relative paths and blocks path traversal', () => {
@@ -74,6 +140,25 @@ test('validateBookAudioManifest and validateVocabAudioManifest validate schema c
   assert.ok(vocab);
   assert.equal(vocab.files.length, 1);
   assert.equal(validateVocabAudioManifest({ version: '1', files: [] }), null);
+});
+
+test('manifest validators reject unknown narrator values instead of treating them as Clara', () => {
+  const bookManifest = {
+    version: '1',
+    voice: 'unknown-voice',
+    books: {},
+  };
+  const vocabManifest = {
+    version: '1',
+    voice: 'unknown-voice',
+    wordCount: 1,
+    totalBytes: 1,
+    indexPath: 'index.json',
+    files: [{ id: 'shard-000', path: 'shard.mp3', bytes: 1 }],
+  };
+
+  assert.equal(validateBookAudioManifest(bookManifest), null);
+  assert.equal(validateVocabAudioManifest(vocabManifest), null);
 });
 
 test('normalizeVocabIndex supports object and compact tuple segment entries', () => {

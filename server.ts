@@ -384,6 +384,14 @@ async function startServer() {
     res.status(404).json({ error: 'API endpoint not found.' });
   });
 
+  app.use(
+    '/voice-assets',
+    express.static(path.join(PROJECT_ROOT, 'voice-assets'), {
+      acceptRanges: true,
+      maxAge: '1h',
+    })
+  );
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

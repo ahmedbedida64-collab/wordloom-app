@@ -6,15 +6,16 @@
 - **Catalog and reader:** the generated local catalog contains 222 editions. Book chapter JSON and cover images live under `public/assets/aistudio/`; the reader loads chapter data and tracks current page, favorite, and history state.
 - **Browser persistence:** catalog progress and custom books use `wordloom-local-catalog-state-v1` and `wordloom-custom-books-v1`. Review preferences, saved words, SRS records, translations, definitions, and reading metrics use the `wordloom-*` keys in `src/utils/reviewGamesController.ts`. There is no database or account service in this version.
 - **Review engine:** `src/utils/reviewGames.ts` contains tokenization, dictionary/SRS rules, and game data transforms. `src/utils/reviewGamesController.ts` renders flashcard, matching, and dictation flows and writes review state to localStorage.
-- **Server boundaries:** `server.ts` exposes health, translation, and archive download routes. Wordloom Voice runs locally in the browser; the Gemini client and remote voice routes are absent from this copy.
+- **Server boundaries:** `server.ts` exposes health, translation, archive download, and local `voice-assets` static routes. Built-in audio is pre-generated; custom-book speech uses the device's local speech service.
 - **Tests:** unit/regression coverage remains for narrator-form settings, cover frames/catalog invariants, review algorithms, rate limiting, and archive path filtering. There are no integration, browser journey, accessibility, or supported-device test suites.
 
 ## Confirmed cleanup changes
 
 ### Voice system transition
 
-- The reader playback bar, dictionary Listen action, review word-speech handlers, browser speech-synthesis startup, Gemini TTS routes, TTS cache/job manager, and Gemini SDK dependency were removed from this copy.
-- The narrator form was retained and the tone select constrained to a 46px row. Once the local speech engine was selected, Test Voice and the native reader were connected to the local model worker.
+- Built-in books and vocabulary use the selected narrator's pre-generated audio manifest, with Cache storage for explicitly downloaded offline audio.
+- Custom and imported books continue to use an installed local device speech voice; no remote text-to-speech service is used.
+- Settings exposes the local audiobook and vocabulary catalogs and lets the user test the selected narrator with an audio sample.
 
 ### Fixed-window rate limiter capacity
 
@@ -35,8 +36,8 @@
 
 - **Moderate dependency advisories remain:** Bun reports two `minimatch@10.2.6` advisories through `archiver > readdir-glob@3.0.0`. The current dependency range excludes the patched 11.x line; the safe dry-run update was blocked by that range. This app enumerates files itself and passes them to `archive.file()`; it does not call the glob-based archive directory helper. Keep the finding visible and revisit after an upstream compatible release. See [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) and [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4).
 - **Translation privacy:** selected words and phrases can be sent to Google Translate or MyMemory, and dictionary lookups can send words to Datamuse. These calls are part of the current translation feature and were not invoked during smoke checks.
-- **Local voice model:** the quantized ONNX model and two selected voice files ship under `public/models/` and run in a browser worker. Speech text is not sent to a voice provider, and remote model loads are disabled. Clara maps to `af_heart` and Marcus to `am_michael`; these are preset aliases, not custom-designed voices. See [VOICE_SETUP.md](VOICE_SETUP.md) for deployment details and [MODEL_NOTICE.md](public/models/onnx-community/Kokoro-82M-v1.0-ONNX/MODEL_NOTICE.md) for third-party attribution.
-- **Local speech constraints:** page narration is split into chunks of up to 1,400 characters to keep generation bounded. The app distribution includes about 94 MB of model, tokenizer, and selected voice files. Inference time depends on device performance; no external speech service is called.
+- **Generated audio data:** Clara and Marcus manifests map all 222 built-in books and vocabulary shards to their local audio files. The collection remains outside the app bundle and is served locally or from a configured static audio host. See [VOICE_SETUP.md](VOICE_SETUP.md).
+- **Custom-book speech constraints:** page narration is split into chunks by the reader and uses an installed local device voice. Availability and voice selection depend on the browser and operating system.
 - **Install lifecycle:** Bun blocked a `protobufjs` postinstall script during the frozen install. Type-check, tests, build, and the local health route passed with that script blocked.
 
 ## Remaining candidates
@@ -47,10 +48,10 @@
 
 ## Wordloom Voice reader
 
-- Added a browser worker that loads the bundled quantized ONNX model and generates WAV audio on the user's device. Both the Settings preview and native reading page use it; the embedded review app routes word and sentence pronunciation through the same local worker.
-- Settings keeps Clara and Marcus, mapped to the `af_heart` and `am_michael` presets, and uses one Gentle pace setting for both. These presets are not custom-designed voices, and the model does not provide emotion control.
-- Removed the ElevenLabs API routes, environment settings, and generated-voice workflow. See [VOICE_SETUP.md](VOICE_SETUP.md) for bundled model, offline, and publishing notes.
-- **Verification:** pending the current voice integration checks. No voice generation test or automated test suite has been run.
+- Built-in book playback streams from the selected narrator's manifest and supports per-book offline downloads. Vocabulary audio can also be installed from the matching narrator catalog.
+- The Settings preview plays a short sample from the selected Clara (`af_heart`) or Marcus (`am_michael`) catalog. Custom and imported book narration uses local device speech.
+- The old browser-bundled ONNX model is no longer used by the app; generation tooling remains separate under `tools/voice-generator/`.
+- **Verification:** type-check, production build, and the test suite passed after local catalog integration. Static audio serving supports byte-range requests.
 
 ## Release state
 
