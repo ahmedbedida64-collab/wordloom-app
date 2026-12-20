@@ -303,7 +303,7 @@ export class LocalUserDataRepository implements UserDataRepository {
         const rec = isRecord(legacyVocab) && isRecord(legacyVocab[rawKey]) ? legacyVocab[rawKey] : {};
         const customTrans =
           isRecord(legacyCustomTrans) && isRecord(legacyCustomTrans[rawKey])
-            ? (legacyCustomTrans[rawKey] as Record<string, string>)
+            ? legacyCustomTrans[rawKey]
             : {};
 
         const translationsByLang: Record<string, string> = {};

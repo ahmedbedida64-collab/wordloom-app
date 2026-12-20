@@ -1,5 +1,7 @@
 # Wordloom cleanup scope
 
+> Historical record for the original v01 archive cleanup. It does not describe the current v02 repository layout; see [ARCHITECTURE.md](./ARCHITECTURE.md) for the current system.
+
 ## Starting point
 
 - Source: `wordloom v01.zip`, copied to `wordloom-cleanup-copy/wordloom-workflow`.

@@ -1,7 +1,7 @@
-# DESIGN.md — Wordloom Design System & UI Constitution
+# Wordloom Design System
 
 ## 1. Design Philosophy
-Wordloom follows an archival, human-centric design ethos. Every surface feels like heavy cardstock, buckram cloth, and brass-trimmed cabinetry.
+Wordloom uses an archival, human-centered visual language: paper-like reading surfaces, clothbound covers, restrained borders, and warm metallic accents. Keep reading and study controls clear before adding decoration.
 
 ---
 
@@ -12,14 +12,18 @@ Wordloom follows an archival, human-centric design ethos. Every surface feels li
 
 ---
 
-## 3. Color & Mood System (60-30-10 Rule)
-- **60% Dominant Canvas**: Clean background fields tailored to the active mood (`white`, `black`, `brown`, `fern`, `sky`).
-- **30% Structural Surfaces**: Frosted glass surfaces (`rgba(...)`) with subtle hairline borders.
-- **10% Accent Budget**: Intentional chromatic accents for primary CTAs, active tabs, and book foils.
+## 3. Color & Mood System
+- The application supports `white`, `black`, `brown`, `fern`, and `sky` moods.
+- Use existing CSS variables and mood-aware component styles so text, surfaces, borders, and controls retain contrast as the mood changes.
+- Reserve stronger accent colors for primary actions, selected states, and book-cover details.
 
 ---
 
-## 4. Google-Grade Effects
-- **Gemini Glow (`.gemini-glow`)**: Immersive prismatic gradient aura and glowing border highlights for high-priority elements.
-- **Shimmer Sweep (`.shimmer-container`)**: Elegant light sweep animation across cards and featured panels.
-- **Sparkle Ripple (`.sparkle-ripple`)**: Tactile burst wave animation on interactive button clicks.
+## 4. Motion and Effects
+- `.gemini-glow`, `.shimmer-container`, and `.sparkle-ripple` provide optional emphasis and interaction feedback.
+- Keep effects subtle and nonessential to understanding or operating a control. Respect reduced-motion preferences when introducing motion.
+
+## 5. Interaction and Accessibility
+- Use semantic controls with accessible names; do not make color or animation the sole indicator of state.
+- Preserve visible keyboard focus and keyboard-operable controls.
+- Keep primary touch targets at least 44px where practical, and test narrow layouts rather than relying on desktop composition.

@@ -1,13 +1,15 @@
 # Wordloom cleanup review
 
+> This review began as a v01 cleanup report. The feature/data-flow map below has been refreshed for the current v02 code; dated cleanup and dependency findings remain historical.
+
 ## Feature and data-flow map
 
-- **Startup and views:** `src/main.tsx` mounts the React app. `src/App.tsx` coordinates the library, review, settings, custom-book, reading, and game views. It hosts the existing app interface from `public/assets/aistudio/index_bc43a451.html` in a same-origin iframe and synchronizes its controls with React state.
-- **Catalog and reader:** the generated local catalog contains 222 editions. Book chapter JSON and cover images live under `public/assets/aistudio/`; the reader loads chapter data and tracks current page, favorite, and history state.
-- **Browser persistence:** catalog progress and custom books use `wordloom-local-catalog-state-v1` and `wordloom-custom-books-v1`. Review preferences, saved words, SRS records, translations, definitions, and reading metrics use the `wordloom-*` keys in `src/utils/reviewGamesController.ts`. There is no database or account service in this version.
-- **Review engine:** `src/utils/reviewGames.ts` contains tokenization, dictionary/SRS rules, and game data transforms. `src/utils/reviewGamesController.ts` renders flashcard, matching, and dictation flows and writes review state to localStorage.
-- **Server boundaries:** `server.ts` exposes health, translation, archive download, and local `voice-assets` static routes. Built-in audio is pre-generated; custom-book speech uses the device's local speech service.
-- **Tests:** unit/regression coverage remains for narrator-form settings, cover frames/catalog invariants, review algorithms, rate limiting, and archive path filtering. There are no integration, browser journey, accessibility, or supported-device test suites.
+- **Startup and views:** `src/main.tsx` mounts the React app. `src/App.tsx` coordinates React reader/library views with the embedded interface in `public/assets/aistudio/index_bc43a451.html`.
+- **Browser persistence:** `src/storage/localUserDataRepository.ts` is the active local repository for versioned settings, progress, vocabulary/SRS, metrics, and an offline mutation queue. `src/utils/bookStorage.ts` keeps curated-book state and custom-book contents in separate localStorage keys; audio downloads use Cache Storage.
+- **Sync and backend:** `src/api/wordloomApi.ts`, `src/storage/syncEngine.ts`, conflict logic, and Laravel `/api/v1` routes exist. The React app does not currently initialize the API client or sync engine, so account sync is not active. The server-side schema excludes custom-book text.
+- **Database:** `backend/database/migrations/` defines user-owned settings, progress, vocabulary, metrics, and mutation-receipt tables, plus Laravel framework tables. See [LARAVEL_DATABASE_PLAN.md](./LARAVEL_DATABASE_PLAN.md) for current relationships and constraints.
+- **Server boundaries:** `server.ts` hosts the Vite app, local health/translation/workflow routes, and `voice-assets`. The Laravel API is a separate service. Built-in word/book audio is pre-generated; custom-book speech uses a device-local voice.
+- **Tests:** client unit/regression tests and Laravel feature tests exist. Browser journey, accessibility, and supported-device coverage remain follow-up work.
 
 ## Confirmed cleanup changes
 

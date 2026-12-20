@@ -5165,6 +5165,44 @@
       grid-template-columns: 1fr;
     }
 
+    .context-option-row,
+    .scramble-tile-row {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+    }
+
+    .context-option-row > [data-context-option],
+    .scramble-tile-row > .scramble-tile {
+      flex: 1;
+    }
+
+    .game-hear-control {
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: rgba(255, 255, 255, .05);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .game-hear-control:hover {
+      border-color: var(--coral);
+      background: rgba(142, 164, 255, .14);
+    }
+
+    .game-hear-icon {
+      flex: 0 0 44px;
+      min-height: 44px;
+      padding: 8px;
+    }
+
+    .memento-card-wrap {
+      display: grid;
+      gap: 6px;
+    }
+
     .context-options button.wrong {
       border-color: rgba(244, 63, 94, .6);
       background: rgba(244, 63, 94, .1);
@@ -22979,7 +23017,6 @@
 
     /* Small phones: panels tighten without squeezing their content */
     #settings-view .voice-picker-row { align-items: flex-start !important; }
-    .review-listen, .dict-btn-listen, .sound-button, .ttw-play-btn, .ttw-phrase-btn, #ttw-sentence, [data-recall-speak], [data-spell-speak] { display: none !important; }
 
     @media (max-width: 640px) {
       body[class*="mood-"] #settings-view .settings-header-banner,
@@ -32344,6 +32381,10 @@
                   <p class="fc-back-example hidden" id="fc-flip-example"></p>
                 </div>
                 <div class="fc-back-audio-row">
+                  <button type="button" class="review-listen" id="fc-flip-back-speak" data-review-speak=""
+                    aria-label="Hear word">🔊 <span>Hear word</span></button>
+                  <button type="button" class="review-listen review-listen-phrase hidden" id="fc-flip-back-phrase"
+                    data-review-speak-phrase="" aria-label="Hear example sentence">🔊 <span>Hear example</span></button>
                   <button type="button" id="fc-flip-hide-btn" class="fc-flip-secondary-btn">Show front</button>
                 </div>
                 <div class="fc-srs-prompt">How well did you recall this word?</div>
@@ -33865,7 +33906,7 @@
       if (!panel) return;
       if (!renderGameGate('phoneme', panel, renderPhonemeGame)) return;
       const round = coreGameData.phoneme[playState.phoneme.roundIndex % coreGameData.phoneme.length];
-      panel.innerHTML = `<div class="phoneme-word" aria-label="Complete ${round.word}">${round.parts.map(part => part === '_' ? `<span class="phoneme-drop-zone ${playState.phoneme.solved ? 'is-snapped' : ''}" data-phoneme-zone="true">${playState.phoneme.solved ? round.missing : '?'}</span>` : `<span>${part}</span>`).join('')}</div><p class="game-instruction">Drag the missing sound into place. Touch a letter to hear its phoneme.</p><div class="phoneme-bank">${['A', 'E', 'I', 'O'].map(letter => `<button class="phoneme-tile" draggable="true" data-phoneme-letter="${letter}" type="button">${letter}<small>${letter === round.missing ? round.phoneme : 'letter'}</small></button>`).join('')}</div><p class="game-feedback" aria-live="polite">${playState.phoneme.solved ? `Complete: ${round.word}` : 'Choose the sound that completes the word.'}</p>${playState.phoneme.solved ? '<button class="game-next" data-next-phoneme type="button">Next word</button>' : ''}`;
+      panel.innerHTML = `<div class="phoneme-word" aria-label="Complete ${escapeHtml(round.word)}">${round.parts.map(part => part === '_' ? `<span class="phoneme-drop-zone ${playState.phoneme.solved ? 'is-snapped' : ''}" data-phoneme-zone="true">${playState.phoneme.solved ? escapeHtml(round.missing) : '?'}</span>` : `<span>${escapeHtml(part)}</span>`).join('')}</div><button type="button" class="game-hear-control" data-game-hear="${escapeHtml(round.word)}">🔊 Hear full word</button><p class="game-instruction">Drag the missing sound into place. Touch a letter to hear its phoneme.</p><div class="phoneme-bank">${['A', 'E', 'I', 'O'].map(letter => `<button class="phoneme-tile" draggable="true" data-phoneme-letter="${letter}" type="button">${letter}<small>${letter === round.missing ? escapeHtml(round.phoneme) : 'letter'}</small></button>`).join('')}</div><p class="game-feedback" aria-live="polite">${playState.phoneme.solved ? `Complete: ${escapeHtml(round.word)}` : 'Choose the sound that completes the word.'}</p>${playState.phoneme.solved ? '<button class="game-next" data-next-phoneme type="button">Next word</button>' : ''}`;
       const zone = panel.querySelector('[data-phoneme-zone]');
       panel.querySelectorAll('[data-phoneme-letter]').forEach(tile => {
         tile.addEventListener('dragstart', event => {
@@ -33917,7 +33958,7 @@
       if (!panel) return;
       if (!renderGameGate('context', panel, renderContextGame)) return;
       const round = coreGameData.context[playState.context.roundIndex % coreGameData.context.length];
-      panel.innerHTML = `<div class="scene-card"><span class="scene-emoji" aria-hidden="true">${round.scene}</span><p>${round.sceneLabel}</p></div><div class="context-options">${round.options.map(option => `<button type="button" data-context-option="${option}">${option}</button>`).join('')}</div><p class="game-feedback" aria-live="polite">${playState.context.solved ? `Matched: ${round.word}` : 'Choose the word that fits the scene.'}</p>${playState.context.solved ? '<button class="game-next" data-next-context type="button">Next scene</button>' : ''}`;
+      panel.innerHTML = `<div class="scene-card"><span class="scene-emoji" aria-hidden="true">${round.scene}</span><p>${escapeHtml(round.sceneLabel)}</p></div><div class="context-options">${round.options.map(option => `<div class="context-option-row"><button type="button" data-context-option="${escapeHtml(option)}">${escapeHtml(option)}</button><button type="button" class="game-hear-control game-hear-icon" data-game-hear="${escapeHtml(option)}" aria-label="Hear ${escapeHtml(option)}">🔊</button></div>`).join('')}</div><p class="game-feedback" aria-live="polite">${playState.context.solved ? `Matched: ${escapeHtml(round.word)}` : 'Choose the word that fits the scene.'}</p>${playState.context.solved ? '<button class="game-next" data-next-context type="button">Next scene</button>' : ''}`;
       panel.querySelectorAll('[data-context-option]').forEach(button => button.addEventListener('click', () => {
         if (playState.context.solved || !gameMachines.context.canInteract()) return;
         const feedback = panel.querySelector('.game-feedback');
@@ -33949,7 +33990,8 @@
       if (!renderGameGate('scramble', panel, renderScrambleGame)) return;
       const round = coreGameData.scramble[playState.scramble.roundIndex % coreGameData.scramble.length];
       const selectedWords = playState.scramble.selection.map(index => round.tiles[index]);
-      panel.innerHTML = `<div class="scramble-answer" aria-live="polite">${selectedWords.length ? selectedWords.join(' ') : 'Tap tiles to build the sentence'}</div><div class="scramble-tiles">${round.tiles.map((word, index) => `<button type="button" class="scramble-tile ${playState.scramble.selection.includes(index) ? 'selected' : ''}" data-scramble-index="${index}" ${playState.scramble.selection.includes(index) ? 'aria-pressed="true"' : ''}>${word}</button>`).join('')}</div><p class="game-feedback" aria-live="polite">${playState.scramble.solved ? 'Valid sentence.' : 'The order must match an accepted sentence pattern.'}</p>${playState.scramble.solved ? '<button class="game-next" data-next-scramble type="button">Next sentence</button>' : ''}`;
+      const selectedSentence = selectedWords.join(' ');
+      panel.innerHTML = `<div class="scramble-answer" aria-live="polite">${selectedWords.length ? escapeHtml(selectedSentence) : 'Tap tiles to build the sentence'}</div>${selectedSentence ? `<button type="button" class="game-hear-control" data-game-hear="${escapeHtml(selectedSentence)}">🔊 Hear selected words</button>` : ''}<div class="scramble-tiles">${round.tiles.map((word, index) => `<div class="scramble-tile-row"><button type="button" class="scramble-tile ${playState.scramble.selection.includes(index) ? 'selected' : ''}" data-scramble-index="${index}" ${playState.scramble.selection.includes(index) ? 'aria-pressed="true"' : ''}>${escapeHtml(word)}</button><button type="button" class="game-hear-control game-hear-icon" data-game-hear="${escapeHtml(word)}" aria-label="Hear ${escapeHtml(word)}">🔊</button></div>`).join('')}</div><p class="game-feedback" aria-live="polite">${playState.scramble.solved ? 'Valid sentence.' : 'The order must match an accepted sentence pattern.'}</p>${playState.scramble.solved ? '<button class="game-next" data-next-scramble type="button">Next sentence</button>' : ''}`;
       panel.querySelectorAll('[data-scramble-index]').forEach(tile => tile.addEventListener('click', () => {
         if (playState.scramble.solved || !gameMachines.scramble.canInteract()) return;
         const index = Number(tile.dataset.scrambleIndex);
@@ -35224,6 +35266,16 @@
           flipSpeak.dataset.reviewSpeak = card.word;
           flipSpeak.classList.remove('speaking');
         }
+        const flipBackSpeak = document.querySelector('#fc-flip-back-speak');
+        if (flipBackSpeak) {
+          flipBackSpeak.dataset.reviewSpeak = card.word;
+          flipBackSpeak.classList.remove('speaking');
+        }
+        const flipBackPhrase = document.querySelector('#fc-flip-back-phrase');
+        if (flipBackPhrase) {
+          flipBackPhrase.dataset.reviewSpeakPhrase = sentenceText;
+          flipBackPhrase.classList.toggle('hidden', !sentenceText);
+        }
         const flipPhraseBtn = document.querySelector('#fc-flip-phrase-btn');
         const flipContext = document.querySelector('#fc-flip-context');
         if (flipPhraseBtn) {
@@ -35312,7 +35364,7 @@
         if (correct && SoundFX.playSuccessChime) SoundFX.playSuccessChime();
         else if (!correct && SoundFX.playTryAgainTone) SoundFX.playTryAgainTone();
       }
-      if (typeof SoundReader !== 'undefined') SoundReader.speakWord(card.word);
+      if (typeof SoundReader !== 'undefined') SoundReader.speakWord(card.word, { speakingEl: buttonEl });
 
       renderCurrentFlashcard();
     }
@@ -36444,10 +36496,13 @@
         const isRevealed = playState.memento.revealed.includes(card.id) || playState.memento.matched.has(card.word);
         const isMatched = playState.memento.matched.has(card.word);
         return `
-      <button type="button" class="memento-card ${isRevealed ? 'is-flipped' : ''} ${isMatched ? 'is-matched' : ''}" data-card-id="${card.id}" data-card-word="${card.word}" aria-label="${isRevealed ? card.word : 'Hidden card'}">
-        <span>${isRevealed ? card.emoji : '?'}</span>
-        <small>${isRevealed ? `${card.word} · ${card.visualLabel}` : 'Match'}</small>
-      </button>
+      <div class="memento-card-wrap">
+        <button type="button" class="memento-card ${isRevealed ? 'is-flipped' : ''} ${isMatched ? 'is-matched' : ''}" data-card-id="${escapeHtml(card.id)}" data-card-word="${escapeHtml(card.word)}" aria-label="${isRevealed ? `Reveal or hear ${escapeHtml(card.word)}` : 'Hidden card'}">
+          <span>${isRevealed ? escapeHtml(card.emoji) : '?'}</span>
+          <small>${isRevealed ? `${escapeHtml(card.word)} · ${escapeHtml(card.visualLabel)}` : 'Match'}</small>
+        </button>
+        ${isRevealed ? `<button type="button" class="game-hear-control" data-game-hear="${escapeHtml(card.word)}" aria-label="Hear ${escapeHtml(card.word)}">🔊 Hear word</button>` : ''}
+      </div>
     `;
       }).join('');
       bindMementoBoard();
@@ -36468,6 +36523,16 @@
       if (!board) return;
       const letters = playData.wordcraft.slice();
       const selected = playState.wordcraft.selection;
+      let hearButton = board.parentElement?.querySelector('.wordcraft-listen');
+      if (!hearButton) {
+        hearButton = document.createElement('button');
+        hearButton.type = 'button';
+        hearButton.className = 'game-hear-control wordcraft-listen';
+        hearButton.setAttribute('aria-label', 'Hear target word');
+        hearButton.textContent = '🔊 Hear target word';
+        board.before(hearButton);
+      }
+      hearButton.dataset.gameHear = playState.wordcraft.targetWord;
       board.innerHTML = letters.map((letter, index) => `<button type="button" class="wordcraft-cell ${selected.includes(index) ? 'selected' : ''} ${playState.wordcraft.solved ? 'solved' : ''}" data-cell-index="${index}" data-letter="${letter}">${letter}</button>`).join('');
       const goalLabel = document.querySelector('#wordcraft-status');
       if (goalLabel) {
@@ -37385,10 +37450,24 @@
     });
 
     document.addEventListener('click', event => {
+      const gameHear = event.target.closest('[data-game-hear]');
+      if (gameHear) {
+        gameHear.classList.add('speaking');
+        speakText(gameHear.dataset.gameHear, {
+          lang: 'en-US',
+          rate: 0.88,
+          speakingEl: gameHear
+        });
+        return;
+      }
       const speaker = event.target.closest('[data-spell-speak]');
       if (speaker) {
         speaker.classList.add('speaking');
-        SoundReader.speakWord(speaker.dataset.spellSpeak, { lang: 'en-US', rate: 0.88 });
+        SoundReader.speakWord(speaker.dataset.spellSpeak, {
+          lang: 'en-US',
+          rate: 0.88,
+          speakingEl: speaker
+        });
       } const checker = event.target.closest('[data-spell-check]'); if (checker) { const input = document.querySelector('#spelling-answer'); const answer = input?.value.trim().toLowerCase(); const expected = checker.dataset.spellCheck.toLowerCase(); const feedback = document.querySelector('.spelling-feedback'); if (!feedback) return; if (answer === expected) { feedback.textContent = 'Correct. You spelled it clearly.'; feedback.className = 'spelling-feedback correct'; } else { feedback.textContent = 'Not quite. Listen again and try once more.'; feedback.className = 'spelling-feedback try-again'; } }
     });
 
@@ -37399,7 +37478,9 @@
         if (!card) return;
         if (event.key === 'r' || event.key === 'R') {
           event.preventDefault();
-          if (typeof SoundReader !== 'undefined') SoundReader.speakWord(card.word);
+          if (typeof SoundReader !== 'undefined') {
+            SoundReader.speakWord(card.word, { speakingEl: document.querySelector('#fc-flip-speak') });
+          }
           return;
         }
         if (event.key === 'ArrowLeft') {
@@ -37510,7 +37591,14 @@
       el.dataset.id = id;
       el.dataset.side = side;
       el.dataset.text = text;
-      if (speakTextVal) el.dataset.speak = speakTextVal;
+      if (speakTextVal) {
+        el.dataset.speak = speakTextVal;
+        el.setAttribute('aria-label', `Hear and select ${text}`);
+        const speaker = document.createElement('span');
+        speaker.textContent = ' 🔊';
+        speaker.setAttribute('aria-hidden', 'true');
+        el.appendChild(speaker);
+      }
       el.dir = 'auto';
       el.setAttribute('aria-pressed', 'false');
       el.addEventListener('click', matchOnTileClick);

@@ -26,6 +26,7 @@ import {
   formatByteSize,
   getDownloadedBookMeta,
   isDownloadedBookAudioForVoice,
+  preloadVocabAudioCatalog,
   removeBookAudio,
   resolveBookAudioSource,
   speakText,
@@ -179,6 +180,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const [narrationMessage, setNarrationMessage] = useState('');
   const [dictVoiceStatus, setDictVoiceStatus] = useState('');
   const [isPronouncingWord, setIsPronouncingWord] = useState(false);
+  const [isDictVoiceReady, setIsDictVoiceReady] = useState(false);
 
   const paperRef = useRef<HTMLElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -202,6 +204,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
       return getSoundById().voicePresetId;
     }
   };
+  const selectedVocabVoice = getSelectedBookAudioVoice();
 
   const cleanupBookAudioElement = useCallback(() => {
     const audio = bookAudioRef.current;
@@ -550,9 +553,11 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         setDictVoiceStatus(
           outcome.source === 'vocab-pack'
             ? 'Played from offline vocabulary pack.'
-            : outcome.voice
-              ? `Not in pack · played via local voice (${outcome.voice.name}).`
-              : 'Played via local device voice.'
+            : outcome.source === 'vocab-catalog'
+              ? 'Played from the selected Wordloom narrator catalog.'
+              : outcome.voice
+                ? `Not in generated catalog · played via local voice (${outcome.voice.name}).`
+                : 'Played via local device voice.'
         );
       } else {
         setDictVoiceStatus(
@@ -567,6 +572,22 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
       }
     }
   };
+
+  useEffect(() => {
+    if (!dictionarySnapshot) return;
+
+    const controller = new AbortController();
+    setIsDictVoiceReady(false);
+    void preloadVocabAudioCatalog(selectedVocabVoice, { signal: controller.signal })
+      .catch(() => false)
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsDictVoiceReady(true);
+        }
+      });
+
+    return () => controller.abort();
+  }, [dictionarySnapshot?.key, selectedVocabVoice]);
 
   useEffect(() => {
     setDictVoiceStatus('');
@@ -933,22 +954,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                       {dictionarySnapshot.ipa}
                     </span>
                   )}
-                  <button
-                    type="button"
-                    aria-label={`Pronounce ${dictionarySnapshot.displayWord}`}
-                    disabled={isPronouncingWord}
-                    onClick={() => void handlePronounceDictionaryWord()}
-                    className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-medium border ${theme.border} hover:opacity-80 disabled:opacity-50`}
-                  >
-                    <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Listen</span>
-                  </button>
                 </div>
-                {dictVoiceStatus && (
-                  <p className={`mt-1 text-xs ${theme.muted}`} role="status" aria-live="polite">
-                    {dictVoiceStatus}
-                  </p>
-                )}
               </div>
               <button
                 type="button"
@@ -997,7 +1003,26 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               )}
             </div>
 
-            <div className="flex justify-end pt-3 border-t border-current/12">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-current/12">
+              <div>
+                <button
+                  type="button"
+                  aria-label={`Pronounce ${dictionarySnapshot.displayWord}`}
+                  disabled={isPronouncingWord || !isDictVoiceReady}
+                  onClick={() => void handlePronounceDictionaryWord()}
+                  className={`inline-flex items-center gap-1 min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold border ${theme.border} hover:opacity-80 disabled:opacity-50`}
+                >
+                  <Volume2 className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {!isDictVoiceReady ? 'Preparing…' : isPronouncingWord ? 'Playing…' : 'Listen'}
+                  </span>
+                </button>
+                {(dictVoiceStatus || !isDictVoiceReady) && (
+                  <p className={`mt-1 max-w-[190px] text-xs ${theme.muted}`} role="status" aria-live="polite">
+                    {dictVoiceStatus || 'Preparing the selected narrator…'}
+                  </p>
+                )}
+              </div>
               <button
                 type="button"
                 disabled={dictionarySnapshot.isSaved}

@@ -67,6 +67,8 @@ let vocabAudioCtx: AudioContext | null = null;
 const decodedVocabBuffers = new Map<string, AudioBuffer>();
 const MAX_DECODED_VOCAB_BUFFERS = 6;
 let activeVocabSource: AudioBufferSourceNode | null = null;
+let stopActiveCatalogPlayback: (() => void) | null = null;
+const catalogVocabIndexes = new Map<string, VocabWordIndexMap>();
 
 function isCacheApiAvailable(): boolean {
   return typeof window !== 'undefined' && 'caches' in window && typeof window.caches.open === 'function';
@@ -452,6 +454,8 @@ async function loadCachedVocabIndex(): Promise<{ meta: DownloadedVocabMeta; inde
 }
 
 export function stopOfflineVocabPlayback(): void {
+  stopActiveCatalogPlayback?.();
+
   if (activeVocabSource) {
     try {
       activeVocabSource.stop();
@@ -461,6 +465,160 @@ export function stopOfflineVocabPlayback(): void {
     }
     activeVocabSource = null;
   }
+}
+
+async function loadCatalogVocabIndex(
+  manifest: VocabAudioManifest,
+  baseUrl: string,
+  signal?: AbortSignal
+): Promise<VocabWordIndexMap> {
+  const indexUrl = resolveAudioAssetUrl(manifest.indexPath, baseUrl);
+  if (!indexUrl) throw new Error('The vocabulary catalog has an invalid index path.');
+
+  const cacheKey = `${baseUrl}:${manifest.version}`;
+  const cachedIndex = catalogVocabIndexes.get(cacheKey);
+  if (cachedIndex) return cachedIndex;
+
+  const response = await fetch(indexUrl, { signal, mode: 'cors' });
+  if (!response.ok) {
+    throw new Error(`Could not load the vocabulary index (HTTP ${response.status}).`);
+  }
+  const index = normalizeVocabIndex(await response.json());
+  if (catalogVocabIndexes.size >= 4) {
+    const oldestKey = catalogVocabIndexes.keys().next().value;
+    if (oldestKey !== undefined) catalogVocabIndexes.delete(oldestKey);
+  }
+  catalogVocabIndexes.set(cacheKey, index);
+  return index;
+}
+
+export async function preloadCatalogVocabIndex(
+  manifest: VocabAudioManifest,
+  baseUrl: string,
+  signal?: AbortSignal
+): Promise<void> {
+  await loadCatalogVocabIndex(manifest, baseUrl, signal);
+}
+
+export async function playCatalogVocabWord(
+  rawWord: string,
+  manifest: VocabAudioManifest,
+  baseUrl: string,
+  options: {
+    signal?: AbortSignal;
+    rate?: number;
+    onEnd?: () => void;
+    onError?: (message: string) => void;
+  } = {}
+): Promise<{ found: boolean; played: boolean; error?: string }> {
+  const normalizedWord = wordKey(rawWord);
+  if (!normalizedWord) return { found: false, played: false };
+
+  if (options.signal?.aborted) return { found: false, played: false };
+
+  let index: VocabWordIndexMap;
+  try {
+    index = await loadCatalogVocabIndex(manifest, baseUrl, options.signal);
+  } catch (error) {
+    return {
+      found: false,
+      played: false,
+      error: error instanceof Error ? error.message : 'Could not load the vocabulary index.',
+    };
+  }
+  if (options.signal?.aborted) return { found: false, played: false };
+
+  const timing = index[normalizedWord];
+  if (!timing) return { found: false, played: false };
+
+  const file = manifest.files.find((candidate) => candidate.id === timing.f);
+  if (!file) {
+    return { found: true, played: false, error: 'The vocabulary catalog is missing this word’s audio shard.' };
+  }
+  const url = resolveAudioAssetUrl(file.path, baseUrl);
+  if (!url) {
+    return { found: true, played: false, error: 'The vocabulary catalog has an invalid audio path.' };
+  }
+
+  stopOfflineVocabPlayback();
+  const audio = new Audio();
+  audio.preload = 'metadata';
+  audio.playbackRate = Math.min(1.25, Math.max(0.75, options.rate ?? 1));
+
+  return await new Promise((resolve) => {
+    let settled = false;
+    let started = false;
+    const metadataTimer = setTimeout(() => {
+      finish({ found: true, played: false, error: 'Timed out loading the vocabulary audio.' });
+    }, 15000);
+
+    const cleanup = () => {
+      clearTimeout(metadataTimer);
+      options.signal?.removeEventListener('abort', onAbort);
+      audio.onloadedmetadata = null;
+      audio.ontimeupdate = null;
+      audio.onended = null;
+      audio.onerror = null;
+      if (stopActiveCatalogPlayback === onAbort) stopActiveCatalogPlayback = null;
+    };
+    const finish = (result: { found: boolean; played: boolean; error?: string }) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      if (result.error) options.onError?.(result.error);
+      if (result.played) options.onEnd?.();
+      resolve(result);
+    };
+    const onAbort = () => finish({ found: true, played: false });
+
+    stopActiveCatalogPlayback = onAbort;
+    options.signal?.addEventListener('abort', onAbort, { once: true });
+    audio.onloadedmetadata = () => {
+      const endSec = Math.min(timing.e, audio.duration);
+      if (
+        !Number.isFinite(audio.duration) ||
+        !Number.isFinite(timing.s) ||
+        !Number.isFinite(endSec) ||
+        timing.s < 0 ||
+        endSec <= timing.s
+      ) {
+        finish({ found: true, played: false, error: 'The vocabulary audio timing is invalid.' });
+        return;
+      }
+
+      audio.currentTime = timing.s;
+      void audio.play().then(
+        () => {
+          started = true;
+        },
+        (error: unknown) => {
+          finish({
+            found: true,
+            played: false,
+            error:
+              error instanceof Error
+                ? `Could not play the generated narrator audio: ${error.message}`
+                : 'Could not play the generated narrator audio.',
+          });
+        }
+      );
+    };
+    audio.ontimeupdate = () => {
+      if (started && audio.currentTime >= Math.min(timing.e, audio.duration)) {
+        finish({ found: true, played: true });
+      }
+    };
+    audio.onended = () => {
+      if (started) finish({ found: true, played: true });
+    };
+    audio.onerror = () =>
+      finish({ found: true, played: false, error: 'Could not load the generated narrator audio.' });
+    audio.src = url;
+    audio.load();
+  });
 }
 
 export async function playOfflineVocabWord(

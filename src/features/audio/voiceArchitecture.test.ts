@@ -14,10 +14,11 @@ import {
   validateVocabAudioManifest,
 } from './voiceManifest';
 import { filterLocalEnglishVoices, scoreLocalVoice } from './localDeviceVoice';
-import { isDownloadedBookAudioForVoice } from './offlineAudioStore';
+import { isDownloadedBookAudioForVoice, playCatalogVocabWord } from './offlineAudioStore';
 import {
   fetchAvailableBookAudioCatalog,
   fetchAvailableVocabAudioCatalog,
+  preloadVocabAudioCatalog,
 } from './wordloomVoiceReader';
 
 test('normalizeAudioBaseUrl accepts https custom domain and rejects credentials or bad schemes', () => {
@@ -43,6 +44,96 @@ test('downloaded book audio is only reused for its narrator voice', () => {
   assert.equal(isDownloadedBookAudioForVoice({ voice: 'af_heart' }, 'af_heart'), true);
   assert.equal(isDownloadedBookAudioForVoice({ voice: 'af_heart' }, 'am_michael'), false);
   assert.equal(isDownloadedBookAudioForVoice(null, 'af_heart'), false);
+});
+
+test('catalog word playback loads only the selected narrator shard and seeks to the indexed clip', async (t) => {
+  const requestedUrls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    requestedUrls.push(String(input));
+    return new Response(
+      JSON.stringify({
+        entries: {
+          lantern: { f: 'shard-000', s: 0.4, e: 1.2 },
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  });
+
+  const originalAudio = Object.getOwnPropertyDescriptor(globalThis, 'Audio');
+  let audioSource = '';
+  let seekPosition = 0;
+  let playbackRate = 0;
+  class MockAudio {
+    preload = '';
+    playbackRate = 1;
+    duration = 3;
+    currentTime = 0;
+    src = '';
+    onloadedmetadata: ((event: Event) => void) | null = null;
+    ontimeupdate: ((event: Event) => void) | null = null;
+    onended: ((event: Event) => void) | null = null;
+    onerror: ((event: Event) => void) | null = null;
+
+    load() {
+      if (this.src) {
+        queueMicrotask(() => this.onloadedmetadata?.(new Event('loadedmetadata')));
+      }
+    }
+
+    play() {
+      audioSource = this.src;
+      seekPosition = this.currentTime;
+      playbackRate = this.playbackRate;
+      setTimeout(() => {
+        this.currentTime = 1.3;
+        this.ontimeupdate?.(new Event('timeupdate'));
+      }, 0);
+      return Promise.resolve();
+    }
+
+    pause() {}
+
+    removeAttribute(name: string) {
+      if (name === 'src') this.src = '';
+    }
+  }
+  Object.defineProperty(globalThis, 'Audio', { configurable: true, value: MockAudio });
+  t.after(() => {
+    if (originalAudio) Object.defineProperty(globalThis, 'Audio', originalAudio);
+    else Reflect.deleteProperty(globalThis, 'Audio');
+  });
+
+  const result = await playCatalogVocabWord(
+    'Lantern!',
+    {
+      version: 'test',
+      voice: 'af_heart',
+      voiceLabel: 'Clara',
+      format: 'mp3',
+      mimeType: 'audio/mpeg',
+      wordCount: 1,
+      totalBytes: 100,
+      indexPath: 'vocab/af_heart/vocab-index.json',
+      files: [
+        {
+          id: 'shard-000',
+          path: 'vocab/af_heart/shard-000.mp3',
+          bytes: 100,
+          mimeType: 'audio/mpeg',
+          sha256: '',
+        },
+      ],
+    },
+    '/voice-assets/clara',
+    { rate: 0.9 }
+  );
+
+  assert.deepEqual(result, { found: true, played: true });
+  assert.deepEqual(requestedUrls, ['/voice-assets/clara/vocab/af_heart/vocab-index.json']);
+  assert.equal(audioSource, '/voice-assets/clara/vocab/af_heart/shard-000.mp3');
+  assert.equal(seekPosition, 0.4);
+  assert.equal(playbackRate, 0.9);
 });
 
 test('local book and vocabulary catalogs resolve from the selected narrator data', async (t) => {
@@ -91,6 +182,112 @@ test('local book and vocabulary catalogs resolve from the selected narrator data
   } finally {
     clearAudioManifestCaches();
   }
+});
+
+test('preloading a narrator vocabulary catalog fetches its index before playback', async (t) => {
+  clearAudioManifestCaches();
+  const requestedUrls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    requestedUrls.push(url);
+    const body = url.endsWith('vocab-manifest.json')
+      ? {
+          version: 'preload-test',
+          voice: 'af_heart',
+          wordCount: 1,
+          totalBytes: 100,
+          indexPath: 'vocab/af_heart/vocab-index.json',
+          files: [{ id: 'shard-000', path: 'vocab/af_heart/shard-000.mp3', bytes: 100 }],
+        }
+      : { entries: { lantern: { f: 'shard-000', s: 0.4, e: 1.2 } } };
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  try {
+    assert.equal(await preloadVocabAudioCatalog('af_heart'), true);
+    assert.equal(await preloadVocabAudioCatalog('af_heart'), true);
+    assert.deepEqual(requestedUrls, [
+      '/voice-assets/clara/vocab-manifest.json',
+      '/voice-assets/clara/vocab/af_heart/vocab-index.json',
+    ]);
+  } finally {
+    clearAudioManifestCaches();
+  }
+});
+
+test('game word playback reuses a preloaded narrator index', async (t) => {
+  clearAudioManifestCaches();
+  const requestedUrls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    requestedUrls.push(url);
+    const body = url.endsWith('vocab-manifest.json')
+      ? {
+          version: 'game-preload-test',
+          voice: 'af_heart',
+          wordCount: 1,
+          totalBytes: 100,
+          indexPath: 'vocab/af_heart/vocab-index.json',
+          files: [{ id: 'shard-000', path: 'vocab/af_heart/shard-000.mp3', bytes: 100 }],
+        }
+      : { entries: { lantern: { f: 'shard-000', s: 0.4, e: 1.2 } } };
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  const originalAudio = Object.getOwnPropertyDescriptor(globalThis, 'Audio');
+  class MockAudio {
+    preload = '';
+    playbackRate = 1;
+    duration = 3;
+    currentTime = 0;
+    src = '';
+    onloadedmetadata: ((event: Event) => void) | null = null;
+    ontimeupdate: ((event: Event) => void) | null = null;
+    onended: ((event: Event) => void) | null = null;
+    onerror: ((event: Event) => void) | null = null;
+
+    load() {
+      queueMicrotask(() => this.onloadedmetadata?.(new Event('loadedmetadata')));
+    }
+
+    play() {
+      setTimeout(() => {
+        this.currentTime = 1.3;
+        this.ontimeupdate?.(new Event('timeupdate'));
+      }, 0);
+      return Promise.resolve();
+    }
+
+    pause() {}
+
+    removeAttribute(name: string) {
+      if (name === 'src') this.src = '';
+    }
+  }
+  Object.defineProperty(globalThis, 'Audio', { configurable: true, value: MockAudio });
+  t.after(() => {
+    if (originalAudio) Object.defineProperty(globalThis, 'Audio', originalAudio);
+    else Reflect.deleteProperty(globalThis, 'Audio');
+    clearAudioManifestCaches();
+  });
+
+  assert.equal(await preloadVocabAudioCatalog('af_heart'), true);
+  const catalog = await fetchAvailableVocabAudioCatalog('af_heart');
+  assert.ok(catalog);
+  assert.deepEqual(await playCatalogVocabWord('lantern', catalog.manifest, catalog.baseUrl), {
+    found: true,
+    played: true,
+  });
+  assert.deepEqual(requestedUrls, [
+    '/voice-assets/clara/vocab-manifest.json',
+    '/voice-assets/clara/vocab/af_heart/vocab-index.json',
+  ]);
 });
 
 test('resolveAudioAssetUrl joins safe relative paths and blocks path traversal', () => {

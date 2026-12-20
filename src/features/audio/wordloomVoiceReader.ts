@@ -15,6 +15,8 @@ import {
   isDownloadedBookAudioForVoice,
   listDownloadedBooks,
   playOfflineVocabWord,
+  playCatalogVocabWord,
+  preloadCatalogVocabIndex,
   removeBookAudio,
   removeVocabPack,
   stopOfflineVocabPlayback,
@@ -40,7 +42,7 @@ import {
 
 export interface SpeakOutcome {
   played: boolean;
-  source: 'vocab-pack' | 'device-local' | 'none';
+  source: 'vocab-pack' | 'vocab-catalog' | 'device-local' | 'none';
   voice?: LocalVoiceInfo;
   error?: string;
 }
@@ -128,6 +130,21 @@ export async function fetchAvailableVocabAudioCatalog(
   return manifest?.voice === voice
     ? { manifest, baseUrl: cdnStatus.baseUrl, source: 'cdn' }
     : null;
+}
+
+export async function preloadVocabAudioCatalog(
+  voice: AudioVoiceKey,
+  options: { signal?: AbortSignal } = {}
+): Promise<boolean> {
+  const catalog = await fetchAvailableVocabAudioCatalog(voice, options);
+  if (!catalog || options.signal?.aborted) return false;
+
+  try {
+    await preloadCatalogVocabIndex(catalog.manifest, catalog.baseUrl, options.signal);
+    return !options.signal?.aborted;
+  } catch {
+    return false;
+  }
 }
 
 export async function resolveBookAudioSource(
@@ -238,9 +255,9 @@ export async function resolveBookAudioSource(
 
 /**
  * Pronounces a single word:
- * 1. Offline Vocabulary Pack first (zero network requests).
- * 2. Local device voice only (`localService === true`) if the word is absent from the pack.
- * 3. Honest unavailable error if neither is available.
+ * 1. Use the selected narrator's installed offline pack.
+ * 2. Stream the indexed word clip from its catalog if the pack is not installed.
+ * 3. Use a local device voice only if generated audio is unavailable for that word.
  */
 export async function speakWord(
   word: string,
@@ -251,12 +268,14 @@ export async function speakWord(
     return { played: false, source: 'none', error: 'No word selected to pronounce.' };
   }
 
-  // Try offline vocabulary pack first (never triggers a network request).
+  const expectedVoice =
+    options.voicePresetId ?? (options.preferredGender === 'male' ? 'am_michael' : 'af_heart');
+
+  // An installed pack is zero-network and remains the fastest path.
   const packResult = await playOfflineVocabWord(cleanWord, {
     signal: options.signal,
     rate: options.rate,
-    expectedVoice:
-      options.voicePresetId ?? (options.preferredGender === 'male' ? 'am_michael' : 'af_heart'),
+    expectedVoice,
     onEnd: options.onEnd,
     onError: undefined,
   });
@@ -267,7 +286,36 @@ export async function speakWord(
     return { played: false, source: 'none' };
   }
 
-  // Missing from pack (or pack not yet installed): use local device voice ONLY.
+  const catalog = await fetchAvailableVocabAudioCatalog(expectedVoice, {
+    signal: options.signal,
+  });
+  if (options.signal?.aborted) {
+    return { played: false, source: 'none' };
+  }
+  if (catalog) {
+    const catalogResult = await playCatalogVocabWord(
+      cleanWord,
+      catalog.manifest,
+      catalog.baseUrl,
+      {
+        signal: options.signal,
+        rate: options.rate,
+        onEnd: options.onEnd,
+        onError: options.onError,
+      }
+    );
+    if (catalogResult.played) {
+      return { played: true, source: 'vocab-catalog' };
+    }
+    if (options.signal?.aborted) {
+      return { played: false, source: 'none' };
+    }
+    if (catalogResult.error) {
+      return { played: false, source: 'none', error: catalogResult.error };
+    }
+  }
+
+  // Only fall back to the device voice when generated audio is unavailable for this word.
   const localResult = await speakWithLocalDeviceVoice(cleanWord, {
     rate: options.rate ?? 0.88,
     preferredGender: options.preferredGender,
@@ -332,6 +380,7 @@ export {
   getDownloadedBookMeta,
   getDownloadedVocabMeta,
   isDownloadedBookAudioForVoice,
+  playCatalogVocabWord,
   getLocalDeviceVoiceStatus,
   listDownloadedBooks,
   removeBookAudio,

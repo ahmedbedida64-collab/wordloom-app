@@ -47,6 +47,7 @@ import {
   getAudioStorageSummary,
   getLocalDeviceVoiceStatus,
   isWordloomVoiceReady,
+  preloadVocabAudioCatalog,
   removeBookAudio,
   removeVocabPack,
   speakText as speakWordloomText,
@@ -54,6 +55,7 @@ import {
   stopAllVoicePlayback,
   resolveAudioAssetUrl,
   type AvailableVocabAudioCatalog,
+  type AudioVoiceKey,
 } from '../features/audio/wordloomVoiceReader';
 
 export type ReviewStageId = 'flashcard-stage' | 'match-it-app' | 'ttw-stage';
@@ -495,6 +497,8 @@ export function bindReviewGamesController(params: {
   let narratorPreviewAudio: HTMLAudioElement | null = null;
   let narratorSpeechController: AbortController | null = null;
   let narratorSpeechRequestId = 0;
+  let narratorVocabPreparationId = 0;
+  let preparedNarratorVocabVoice: AudioVoiceKey | null = null;
   let narratorSpeakingElement: HTMLElement | null = null;
   let narratorSpeakingClass = 'speaking';
 
@@ -544,16 +548,52 @@ export function bindReviewGamesController(params: {
     speakingClass?: string;
   };
 
+  const prepareNarratorVocabulary = (profileId = readerVoice): void => {
+    const voice = getSoundById(profileId).voicePresetId;
+    const preparationId = ++narratorVocabPreparationId;
+    preparedNarratorVocabVoice = null;
+    void preloadVocabAudioCatalog(voice)
+      .catch((error: unknown) => {
+        if (preparationId === narratorVocabPreparationId) {
+          setNarratorStatus(
+            error instanceof Error ? error.message : 'Could not prepare narrator audio for games.',
+            true
+          );
+        }
+        return false;
+      })
+      .finally(() => {
+        if (
+          preparationId === narratorVocabPreparationId &&
+          voice === getSoundById(readerVoice).voicePresetId
+        ) {
+          preparedNarratorVocabVoice = voice;
+        }
+      });
+  };
+
   const playWordloomSpeech = async (
     text: string,
     mode: 'word' | 'text',
     options: LocalSpeechOptions = {}
   ): Promise<boolean> => {
+    const profile = getSoundById(readerVoice);
+    const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
+    const playAsWord = mode === 'word' || (mode === 'text' && !/\s/.test(cleanText));
+    if (playAsWord && preparedNarratorVocabVoice !== profile.voicePresetId) {
+      if (options.speakingEl) {
+        options.speakingEl.classList.remove(options.speakingClass || 'speaking');
+        const message = 'Preparing the selected narrator. Tap Hear again in a moment.';
+        options.onError?.(message);
+        showToast(message);
+      }
+      return false;
+    }
+
     stopNarratorPreview();
     const requestId = narratorSpeechRequestId;
     const controller = new AbortController();
     narratorSpeechController = controller;
-    const profile = getSoundById(readerVoice);
     const speakingClass = options.speakingClass || 'speaking';
 
     narratorSpeakingElement = options.speakingEl || null;
@@ -563,7 +603,7 @@ export function bindReviewGamesController(params: {
     const rate = typeof options.rate === 'number' ? options.rate : getSpeechSpeed(readerEmotion);
     try {
       const outcome =
-        mode === 'word'
+        playAsWord
           ? await speakWordloomWord(text, {
               signal: controller.signal,
               rate,
@@ -583,7 +623,10 @@ export function bindReviewGamesController(params: {
         options.onEnd?.();
         return true;
       }
-      if (outcome.error) options.onError?.(outcome.error);
+      if (outcome.error) {
+        options.onError?.(outcome.error);
+        showToast(outcome.error);
+      }
       return false;
     } catch (error) {
       if (controller.signal.aborted) return false;
@@ -591,6 +634,7 @@ export function bindReviewGamesController(params: {
       narratorSpeakingElement = null;
       const message = error instanceof Error ? error.message : 'Wordloom Voice playback failed.';
       options.onError?.(message);
+      showToast(message);
       return false;
     }
   };
@@ -668,9 +712,11 @@ export function bindReviewGamesController(params: {
     setVoiceProfile: (profileId: string) => {
       readerVoice = normalizeVoiceId(profileId);
       stopNarratorPreview();
+      prepareNarratorVocabulary(readerVoice);
     },
     previewVoice: async (profileId = readerVoice) => {
       readerVoice = normalizeVoiceId(profileId);
+      prepareNarratorVocabulary(readerVoice);
       return playNarratorPreview();
     },
     speak: (text: string, options?: LocalSpeechOptions) => playWordloomSpeech(text, 'text', options),
@@ -865,6 +911,7 @@ export function bindReviewGamesController(params: {
     `;
   };
 
+  prepareNarratorVocabulary();
   void renderVoiceStoragePanel();
 
   const syncVoiceControlsUI = () => {
@@ -1274,6 +1321,18 @@ export function bindReviewGamesController(params: {
       const wordEl = quizPanel?.querySelector('.review-prompt .review-word');
       if (wordEl) wordEl.textContent = card.displayWord || card.word;
 
+      const quizWordSpeak = quizPanel?.querySelector('[data-review-speak]') as HTMLElement | null;
+      if (quizWordSpeak) {
+        quizWordSpeak.dataset.reviewSpeak = card.word;
+        quizWordSpeak.classList.remove('speaking');
+      }
+
+      const quizPhraseSpeak = quizPanel?.querySelector('[data-review-speak-phrase]') as HTMLElement | null;
+      if (quizPhraseSpeak) {
+        quizPhraseSpeak.dataset.reviewSpeakPhrase = sentenceText;
+        quizPhraseSpeak.classList.toggle('hidden', !sentenceText);
+      }
+
       const subEl = quizPanel?.querySelector('.review-prompt-sub');
       if (subEl) {
         subEl.textContent =
@@ -1370,10 +1429,31 @@ export function bindReviewGamesController(params: {
       const wordEl = doc.querySelector('#fc-flip-word');
       if (wordEl) wordEl.textContent = card.displayWord || card.word;
 
+      const flipWordSpeak = doc.querySelector('#fc-flip-speak') as HTMLElement | null;
+      if (flipWordSpeak) {
+        flipWordSpeak.dataset.reviewSpeak = card.word;
+        flipWordSpeak.classList.remove('speaking');
+      }
+      const flipBackWordSpeak = doc.querySelector('#fc-flip-back-speak') as HTMLElement | null;
+      if (flipBackWordSpeak) {
+        flipBackWordSpeak.dataset.reviewSpeak = card.word;
+        flipBackWordSpeak.classList.remove('speaking');
+      }
+
       const flipContext = doc.querySelector('#fc-flip-context') as HTMLElement | null;
       if (flipContext) {
         flipContext.textContent = sentenceText ? `“${sentenceText}”` : '';
         flipContext.classList.toggle('hidden', !sentenceText);
+      }
+      const flipPhraseSpeak = doc.querySelector('#fc-flip-phrase-btn') as HTMLElement | null;
+      if (flipPhraseSpeak) {
+        flipPhraseSpeak.dataset.reviewSpeakPhrase = sentenceText;
+        flipPhraseSpeak.classList.toggle('hidden', !sentenceText);
+      }
+      const flipBackPhraseSpeak = doc.querySelector('#fc-flip-back-phrase') as HTMLElement | null;
+      if (flipBackPhraseSpeak) {
+        flipBackPhraseSpeak.dataset.reviewSpeakPhrase = sentenceText;
+        flipBackPhraseSpeak.classList.toggle('hidden', !sentenceText);
       }
 
       const backLang = doc.querySelector('#fc-back-lang-label');
@@ -3205,6 +3285,70 @@ export function bindReviewGamesController(params: {
 
   syncVoiceControlsUI();
   doc.documentElement.dataset.voiceHostController = 'ready';
+
+  doc.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target as Element | null;
+      if (!target) return;
+
+      const ttwPlayButton = target.closest('#ttw-play-btn') as HTMLElement | null;
+      if (ttwPlayButton) {
+        event.stopImmediatePropagation();
+        const currentWord = ttwState.words[ttwState.currentIndex];
+        const playLabel = doc.querySelector('#ttw-play-label');
+        const resetPlayUI = () => {
+          ttwPlayButton.classList.remove('ttw-speaking');
+          if (playLabel) playLabel.textContent = 'Tap to listen';
+        };
+        if (currentWord) {
+          ttwPlayButton.classList.add('ttw-speaking');
+          if (playLabel) playLabel.textContent = 'Speaking…';
+          void playWordloomSpeech(currentWord.word, 'word', {
+            speakingEl: ttwPlayButton,
+            speakingClass: 'ttw-speaking',
+            onEnd: resetPlayUI,
+            onError: resetPlayUI,
+          });
+        }
+        return;
+      }
+
+      const ttwPhraseButton = target.closest('#ttw-phrase-btn, #ttw-sentence') as HTMLElement | null;
+      if (ttwPhraseButton) {
+        const currentWord = ttwState.words[ttwState.currentIndex];
+        if (currentWord?.sentence) {
+          event.stopImmediatePropagation();
+          void playWordloomSpeech(currentWord.sentence, 'text', {
+            speakingEl: ttwPhraseButton,
+            speakingClass: 'ttw-speaking',
+          });
+        }
+        return;
+      }
+
+      const speechTarget = target.closest(
+        '[data-review-speak], [data-review-speak-phrase], [data-game-hear], [data-speak], [data-spell-speak]'
+      ) as HTMLElement | null;
+      if (!speechTarget) return;
+
+      const text =
+        speechTarget.dataset.reviewSpeak ||
+        speechTarget.dataset.reviewSpeakPhrase ||
+        speechTarget.dataset.gameHear ||
+        speechTarget.dataset.speak ||
+        speechTarget.dataset.spellSpeak ||
+        '';
+      if (!text) return;
+
+      event.stopImmediatePropagation();
+      void playWordloomSpeech(text, 'text', {
+        speakingEl: speechTarget,
+        onError: (message) => showToast(message),
+      });
+    },
+    true
+  );
 
   // Event delegation on iframe document
   doc.addEventListener('click', (event) => {

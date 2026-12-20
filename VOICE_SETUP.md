@@ -6,7 +6,7 @@ Wordloom uses pre-generated audio from the local `voice-assets` collection for b
 
 - **Test Voice** plays an eight-second sample from the shortest audiobook in the selected narrator's catalog.
 - Built-in books can stream their selected narrator audio or be saved for offline listening.
-- The settings page lists the available book and vocabulary catalogs. The vocabulary pack can be installed for offline word pronunciation.
+- When the dictionary popup opens, it prepares the selected narrator's vocabulary index. The Listen button becomes available when preparation finishes, then streams the indexed word clip. The vocabulary pack can also be installed for offline word pronunciation.
 - Custom and imported books use an installed local English voice from the device. Their text is not sent to a speech service.
 - Offline audio is stored in browser Cache storage and can be removed in Settings. Browser storage can be evicted when device space is low.
 

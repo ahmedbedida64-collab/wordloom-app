@@ -1,5 +1,7 @@
 # Wordloom cleanup baseline
 
+> Historical baseline for the original v01 archive cleanup. These measurements and results are preserved as they were recorded and are not the current v02 validation status; see [ARCHITECTURE.md](./ARCHITECTURE.md) and [AGENTS.md](./AGENTS.md) for current guidance.
+
 ## Source and environment
 
 - Input archive SHA-256: `443aff0ee1242e544eed164a0c8847887f6cb89f95d45fce2d4c8db934dda4c0`.

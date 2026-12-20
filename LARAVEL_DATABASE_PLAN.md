@@ -1,4 +1,16 @@
-# Wordloom Laravel and Database Delivery Plan
+# Wordloom Laravel Data Model and Delivery Plan
+
+## Verified implementation status
+
+This document describes the current code and the remaining integration work. It does not authorize database or user-data changes.
+
+- The browser's `LocalUserDataRepository` is active. It stores versioned settings, book progress, vocabulary/SRS records, reading metrics, a mutation queue, and a sync cursor in localStorage. Curated-book state and custom-book contents also have separate browser-local keys.
+- The typed `WordloomApiClient`, `OfflineSyncEngine`, conflict-resolution logic, and Laravel API routes exist. A repository search found no runtime construction of the API client or sync engine in the React app; account login and cross-device sync are therefore not active in the current client.
+- Laravel's sync migration creates `user_settings`, `book_progress`, `vocabulary_entries`, `reading_metrics`, and `sync_mutations`, related to `users`. Per-user uniqueness and pull indexes are already defined; use the migration as the schema source of truth.
+- The Laravel import contract accepts settings, progress, vocabulary, and metrics. It does not currently import custom-book text. Keep custom books local unless a separate consent and product decision is made.
+- `backend/config/database.php` defaults to SQLite if `DB_CONNECTION` is not set. `backend/.env.example` selects PostgreSQL. Do not infer the active connection from either file alone, and do not inspect or publish secret values from `.env`.
+
+The current table relationships, client keys, and runtime boundaries are summarized in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## Goal
 
@@ -8,14 +20,14 @@ This is a staged delivery plan. It does not authorize replacing the current stor
 
 ## Current v02 baseline
 
-The `Wordloom v02 private` working copy already contains:
+The `Wordloom v02 private` working copy contains:
 
 - A Laravel 13 API in `backend/`, Sanctum, API v1 routes, auth endpoints, sync endpoints, export/import, and translation routes.
 - A Laravel migration for user settings, book progress, vocabulary entries, reading metrics, and idempotent sync mutations.
 - A browser-side API client, local user-data repository, offline sync engine, conflict resolution, and tests.
-- A local SQLite database file. `backend/.env.example` describes PostgreSQL settings for a server deployment.
+- SQLite and PostgreSQL connection configuration. The actual configured connection depends on the local environment.
 
-Treat these as existing implementation to review and complete, not as a reason to create a second backend. The working copy also has uncommitted changes. Preserve them and keep its real `.env` files and database credentials out of Git.
+Treat these as existing implementation to review and complete, not as a reason to create a second backend. Preserve all existing worktree changes and keep real `.env` files and database credentials out of Git.
 
 ## Target architecture
 
