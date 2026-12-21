@@ -50,6 +50,7 @@ import {
   preloadVocabAudioCatalog,
   removeBookAudio,
   removeVocabPack,
+  speakPhraseFromVocabCatalog,
   speakText as speakWordloomText,
   speakWord as speakWordloomWord,
   stopAllVoicePlayback,
@@ -610,11 +611,19 @@ export function bindReviewGamesController(params: {
               preferredGender: profile.gender,
               voicePresetId: profile.voicePresetId,
             })
-          : await speakWordloomText(text, {
+          : await speakPhraseFromVocabCatalog(text, {
               signal: controller.signal,
               rate,
-              preferredGender: profile.gender,
-            });
+              voicePresetId: profile.voicePresetId,
+            }).then((phraseOutcome) =>
+              phraseOutcome.played
+                ? ({ played: true, source: 'vocab-pack' } as const)
+                : speakWordloomText(text, {
+                    signal: controller.signal,
+                    rate,
+                    preferredGender: profile.gender,
+                  })
+            );
       if (requestId !== narratorSpeechRequestId || controller.signal.aborted) return false;
 
       options.speakingEl?.classList.remove(speakingClass);

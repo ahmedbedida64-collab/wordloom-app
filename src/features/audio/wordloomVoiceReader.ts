@@ -147,6 +147,59 @@ export async function preloadVocabAudioCatalog(
   }
 }
 
+export async function speakPhraseFromVocabCatalog(
+  text: string,
+  options: {
+    signal?: AbortSignal;
+    rate?: number;
+    voicePresetId?: AudioVoiceKey;
+    onEnd?: () => void;
+    onError?: (message: string) => void;
+  } = {}
+): Promise<{ played: boolean; error?: string }> {
+  const voice = options.voicePresetId ?? 'af_heart';
+  const words = String(text || '')
+    .match(/[A-Za-z]+(?:['’-][A-Za-z]+)*|[0-9]+(?:[.,][0-9]+)*/g)
+    ?.map((word) => word.replace(/[’]/g, "'"))
+    ?? [];
+  if (!words.length) return { played: false, error: 'There is no text to read.' };
+
+  const catalog = await fetchAvailableVocabAudioCatalog(voice, { signal: options.signal });
+  let playedWordCount = 0;
+  for (const word of words) {
+    if (options.signal?.aborted) return { played: false };
+    const offlineResult = await playOfflineVocabWord(word, {
+      signal: options.signal,
+      rate: options.rate,
+      expectedVoice: voice,
+    });
+    if (offlineResult.played) {
+      playedWordCount += 1;
+      continue;
+    }
+
+    if (catalog) {
+      const catalogResult = await playCatalogVocabWord(word, catalog.manifest, catalog.baseUrl, {
+        signal: options.signal,
+        rate: options.rate,
+      });
+      if (catalogResult.played) {
+        playedWordCount += 1;
+      }
+    }
+  }
+
+  if (options.signal?.aborted) return { played: false };
+  if (!playedWordCount) {
+    return {
+      played: false,
+      error: 'The selected narrator pack has no indexed vocabulary for this phrase.',
+    };
+  }
+  options.onEnd?.();
+  return { played: true };
+}
+
 export async function resolveBookAudioSource(
   bookId: string,
   options: {
