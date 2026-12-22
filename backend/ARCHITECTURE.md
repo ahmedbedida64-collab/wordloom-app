@@ -1,212 +1,83 @@
-# Wordloom Laravel Backend Architecture
+# Wordloom Laravel API Architecture
 
-This document describes the architecture of the Wordloom Laravel 13 API (`backend/`), its PostgreSQL 16 schema, Sanctum authentication model, ownership boundaries, and offline-first sync protocol.
+This document describes the Laravel project under backend as it is implemented today. The Laravel service is separate from the Express/Vite host. The current React runtime does not initialize Laravel authentication or sync, so the API is not currently the running app’s account-data path.
 
----
+## Responsibilities
 
-## 1. System Overview
+Laravel 13 provides API v1 routes for authentication, account-owned reading data, sync push/pull, account import/export and translation proxying. Sanctum protects authenticated routes. Eloquent models and the migration in database/migrations define the account schema.
 
-The backend serves as the shared cloud persistence and translation proxy for Wordloom's web, desktop, and mobile clients while keeping built-in books, 3D assets, and voice audio packs local on-device.
+The service does not serve book content or voice MP3. Express serves the client and optional local voice-assets; audio can also come from the configured static CDN.
 
-```mermaid
-flowchart TB
-    subgraph Clients["Clients (Web, Desktop, Mobile)"]
-        UI["React 19 App + Local Books & Voice Assets"]
-        Repo["LocalUserDataRepository (v2 localStorage + Mutation Queue)"]
-        Sync["OfflineSyncEngine"]
-        ApiClient["WordloomApiClient (/api/v1/*)"]
-    end
+## Routes
 
-    subgraph Laravel["Laravel 13 API (backend/)"]
-        CORS["CORS & Stateful SPA Middleware"]
-        Routes["routes/api.php (/api/v1/*)"]
-        RateAuth["throttle:auth (20/min per IP)"]
-        RateTrans["throttle:translate (60/min per user/IP)"]
-        Sanctum["Laravel Sanctum (SPA Cookies + Bearer Tokens)"]
+| Method | Path | Access | Current behavior |
+|---|---|---|---|
+| GET | /api/v1/health | Public | Health response. |
+| POST | /api/v1/auth/register | Public, auth throttle | Creates an account; can issue a Sanctum token when a device name is supplied. |
+| POST | /api/v1/auth/login | Public, auth throttle | Authenticates and returns the configured session/token result. |
+| POST | /api/v1/auth/logout | Sanctum | Logs out and revokes the current personal access token where applicable. |
+| GET | /api/v1/auth/me | Sanctum | Returns the current user. |
+| GET | /api/v1/sync/pull | Sanctum | Returns settings, book progress, vocabulary and metrics updated at or after the optional since time, plus a new syncCursor. |
+| POST | /api/v1/sync/push | Sanctum | Validates and applies mutations transactionally with per-user idempotency receipts. The request allows at most 500 mutations. |
+| GET | /api/v1/books/{bookId}/progress | Sanctum | Returns one authenticated user’s progress record. |
+| GET | /api/v1/export | Sanctum | Exports a schema-version 2 account snapshot. |
+| POST | /api/v1/import | Sanctum | Imports a schema-version 2 snapshot in merge or replace mode. |
+| POST | /api/v1/translate | Translation throttle | Calls the configured provider when available and otherwise returns the input text with empty metadata. |
+| POST | /api/v1/translate-batch | Translation throttle | Accepts at most 60 words and processes them sequentially. |
 
-        AuthCtrl["AuthController"]
-        SyncCtrl["SyncController"]
-        TransCtrl["TranslateController"]
-        Policies["BookProgressPolicy & VocabularyEntryPolicy"]
-    end
+There are no registered routes for email verification, password reset or account deletion.
 
-    PG[("PostgreSQL 16 (UTC timezone)")]
-    ExtTrans["External Translation Provider (Server-only credentials)"]
+## Persistence
 
-    UI <--> Repo
-    Repo <--> Sync
-    Sync <--> ApiClient
-    UI -->|"Online lookups"| ApiClient
+The migration creates these account-owned tables:
 
-    ApiClient -->|"HTTPS JSON"| CORS --> Routes
-    Routes --> RateAuth --> AuthCtrl
-    Routes --> Sanctum --> SyncCtrl --> Policies
-    Routes --> RateTrans --> TransCtrl
+| Table | Constraint and purpose |
+|---|---|
+| user_settings | One row per user; stores language, learner level, reader voice/emotion and graphics mode. |
+| book_progress | Unique per user and book; stores page/progress, favorite/history flags and deleted_at tombstone. |
+| vocabulary_entries | Unique per user and word key; stores word details, translations, SRS state, saved flag and tombstone. |
+| reading_metrics | One aggregate row per user for reading counters and streak state. |
+| sync_mutations | Unique per user and client mutation ID; records accepted mutation IDs for idempotency. |
 
-    AuthCtrl --> PG
-    Policies --> PG
-    SyncCtrl --> PG
-    TransCtrl -->|"TRANSLATION_API_URL / KEY"| ExtTrans
-```
+The user-owned rows reference users and cascade on account deletion. Progress and vocabulary have user plus updated_at indexes. Laravel’s standard migrations also define users, sessions, reset-token, personal-access-token, cache and queue tables.
 
----
+The configured default is SQLite when DB_CONNECTION is unset. backend/.env.example selects PostgreSQL. The active local or deployed connection is environment-specific; do not claim that the checked-in configuration means production is PostgreSQL.
 
-## 2. Directory Structure
+## Push behavior and conflict rules
 
-```text
-backend/
-├── app/
-│   ├── Http/Controllers/
-│   │   ├── Controller.php                     # Base controller with AuthorizesRequests
-│   │   └── Api/V1/
-│   │       ├── AuthController.php             # Register, login, logout, me
-│   │       ├── SyncController.php             # Push, pull, export, import, showBookProgress
-│   │       └── TranslateController.php        # Server-side translation proxy
-│   ├── Models/
-│   │   ├── User.php                           # Sanctum HasApiTokens + user relations
-│   │   ├── UserSetting.php                    # Language, level, voice, emotion, graphics
-│   │   ├── BookProgress.php                   # Per-book reading progress, favorites, history
-│   │   ├── VocabularyEntry.php                # Saved words, translations JSON, SRS state JSON
-│   │   ├── ReadingMetric.php                  # Cumulative reading stats & daily streak
-│   │   └── SyncMutation.php                   # Per-user mutation idempotency log
-│   ├── Policies/
-│   │   ├── BookProgressPolicy.php             # Strict user_id ownership checks
-│   │   └── VocabularyEntryPolicy.php          # Strict user_id ownership checks
-│   └── Providers/
-│       └── AppServiceProvider.php             # Policy registration & auth/translate rate limiters
-├── config/
-│   ├── cors.php                               # Credentialed SPA CORS (FRONTEND_URL)
-│   ├── database.php                           # pgsql connection with timezone => 'UTC'
-│   ├── sanctum.php                            # Sanctum stateful domains & token settings
-│   └── services.php                           # Server-only translation endpoint & API key
-├── database/migrations/
-│   └── 2026_12_19_210000_create_wordloom_sync_tables.php
-├── routes/
-│   └── api.php                                # Versioned /api/v1/* routes
-└── tests/Feature/
-    └── WordloomApiTest.php                    # Auth, ownership, sync, export/import, translate tests
-```
+Push validates no more than 500 mutations, runs them in a database transaction and stores accepted client mutation IDs. Repeated IDs are used as idempotency receipts.
 
----
+- Settings skip an incoming update when the stored client timestamp is newer; otherwise the incoming record is applied.
+- Book progress skips older incoming timestamps. At an equal timestamp, progress and page take maxima while favorite and history flags are ORed. Deletes use deleted_at tombstones.
+- Vocabulary skips older incoming timestamps. Equal-time SRS reviewCount determines which word state wins, while translation keys are merged. Delete/upsert handling can leave a tombstone outcome that differs from the client merge helper.
+- Metrics merge counters using maxima and resolve streak by lastDay, but store the incoming client_updated_at value even if it is older than the stored value. The client merge helper instead retains the later timestamp.
 
-## 3. PostgreSQL Schema
+These rules are implemented details, not yet a single tested cross-client contract.
 
-All sync tables are scoped by `user_id` with foreign-key cascade deletes and UTC `timestampTz` columns.
+## Pull contract gaps
 
-```mermaid
-erDiagram
-    users ||--o{ personal_access_tokens : "has tokens"
-    users ||--o| user_settings : "owns"
-    users ||--o{ book_progress : "tracks"
-    users ||--o{ vocabulary_entries : "studies"
-    users ||--o| reading_metrics : "accumulates"
-    users ||--o{ sync_mutations : "idempotency log"
+The client’s SyncPullPayload expects bookProgress and vocabulary arrays. SyncController::pull currently casts each collection to an object before JSON serialization. That produces JSON objects, so the client’s array checks and iteration do not consume the pulled records.
 
-    users {
-        bigint id PK
-        string name
-        string email UK
-        string password
-    }
-    user_settings {
-        bigint id PK
-        bigint user_id UK,FK
-        string mother_language
-        string learner_level
-        string reader_voice
-        string reader_emotion
-        string graphics_mode
-        timestamptz client_updated_at
-    }
-    book_progress {
-        bigint id PK
-        bigint user_id FK
-        string book_id
-        smallint progress
-        int last_page
-        boolean is_favorite
-        boolean in_history
-        timestamptz client_updated_at
-        timestamptz deleted_at
-    }
-    vocabulary_entries {
-        bigint id PK
-        bigint user_id FK
-        string word_key
-        string display_word
-        json translations_by_lang
-        json srs_state
-        boolean is_saved
-        timestamptz client_updated_at
-        timestamptz deleted_at
-    }
-    reading_metrics {
-        bigint id PK
-        bigint user_id UK,FK
-        bigint words
-        int minutes
-        int pages
-        int lookups
-        int streak
-        string last_day
-        timestamptz client_updated_at
-    }
-    sync_mutations {
-        bigint id PK
-        bigint user_id FK
-        string client_mutation_id
-        string entity_type
-        string entity_id
-        timestamptz processed_at
-    }
-```
+Pull filters updated_at >= since. It does not paginate, and its syncCursor is the current server time rather than a tuple cursor based on updated_at and record ID. Large pulls and changes concurrent with a pull need a defined cursor/page contract before this endpoint is connected to runtime sync.
 
----
+## Translation boundary
 
-## 4. API Endpoints (`/api/v1`)
+Laravel permits ar, en, es, fr, de, it, pt, ja, ko, zh, tr, ru and hi. Express has a different language list, cache and fallback behavior. The iframe also contains browser-side lookup calls. Laravel’s batch route makes one sequential provider attempt per distinct input and can perform up to 60 calls. These APIs have not reached parity and the current React app does not use Laravel as its unified translation service.
 
-| Method & Path | Auth | Rate Limit | Purpose |
-| :--- | :--- | :--- | :--- |
-| `GET /api/v1/health` | Public | — | Service health check |
-| `POST /api/v1/auth/register` | Public | `auth` (20/min/IP) | Register user (lowercases/trims email before uniqueness check); issues Sanctum token when `deviceName` is supplied |
-| `POST /api/v1/auth/login` | Public | `auth` (20/min/IP) | Authenticate user via SPA session cookie or Sanctum Bearer token |
-| `POST /api/v1/auth/logout` | `auth:sanctum` | — | Revoke current access token and/or invalidate SPA session |
-| `GET /api/v1/auth/me` | `auth:sanctum` | — | Return authenticated user profile |
-| `GET /api/v1/sync/pull` | `auth:sanctum` | — | Return deltas (`settings`, `bookProgress`, `vocabulary`, `metrics`) updated at/after `?since=` plus new `syncCursor` |
-| `POST /api/v1/sync/push` | `auth:sanctum` | — | Apply batched client mutations inside a DB transaction with `(user_id, client_mutation_id)` idempotency |
-| `GET /api/v1/books/{bookId}/progress` | `auth:sanctum` | — | Fetch single book progress record (owner-scoped + `BookProgressPolicy`) |
-| `GET /api/v1/export` | `auth:sanctum` | — | Export full `schemaVersion: 2` account snapshot |
-| `POST /api/v1/import` | `auth:sanctum` | — | Import `schemaVersion: 2` snapshot (`merge` or `replace` mode) |
-| `POST /api/v1/translate` | Public | `translate` (60/min) | Single-word/phrase server-side translation proxy |
-| `POST /api/v1/translate-batch` | Public | `translate` (60/min) | Batch translation proxy (up to 60 words) |
+## Client integration status
 
----
+src/api/wordloomApi.ts and src/storage/syncEngine.ts implement client modules, but the React runtime does not construct them or present a login flow. Local mutations can queue without being drained. There is no active account-switch workflow to bind queued mutations to an account.
 
-## 5. Offline Sync & Conflict Resolution
+Before wiring the client, align array response shapes, conflict and tombstone rules, bounded pull pagination, push chunking and retry behavior, then define sign-in merge/replace and account-switch handling.
 
-`SyncController::push` executes inside `DB::transaction` and guarantees idempotency via `sync_mutations` (`unique(user_id, client_mutation_id)`). Retrying the same batch on a flaky connection returns the same `ackedIds` without reapplying mutations.
+## Development
 
-Conflict resolution rules match the frontend (`src/storage/conflictResolution.ts`):
-- **Settings (`user_settings`)**: Last-Write-Wins (LWW) by `client_updated_at` (UTC).
-- **Book Progress (`book_progress`)**: LWW by `client_updated_at`; equal-timestamp tie-breaker takes `max(progress)`, `max(last_page)`, `is_favorite ||`, `in_history ||`. Tombstones are preserved via `deleted_at`.
-- **Vocabulary (`vocabulary_entries`)**: LWW by `client_updated_at` with `srs_state.reviewCount` as tie-breaker; `translations_by_lang` merges per language key rather than overwriting the whole map.
-- **Reading Metrics (`reading_metrics`)**: Monotonic `max()` for cumulative counters (`words`, `minutes`, `pages`, `lookups`) and latest-day resolution for `streak` / `last_day`.
+From the repository root:
 
----
+    cd backend
+    cp .env.example .env
+    php artisan key:generate
+    php artisan migrate
+    php artisan test
 
-## 6. Local Development & Testing
-
-```bash
-cd backend
-cp .env.example .env
-php artisan key:generate
-php artisan migrate
-php artisan test
-```
-
-To run the test suite explicitly against PostgreSQL:
-
-```bash
-cd backend
-DB_CONNECTION=pgsql DB_HOST=127.0.0.1 DB_PORT=5432 DB_DATABASE=wordloom_test DB_USERNAME=<user> DB_PASSWORD= php artisan test
-```
+The environment file selects local configuration. Check the effective database connection without displaying secret values. No production database provider or deployment setup is defined by this architecture document.

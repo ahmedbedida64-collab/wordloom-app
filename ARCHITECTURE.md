@@ -1,68 +1,86 @@
 # Wordloom Architecture
 
-## System overview
+## Current system
 
-Wordloom is a React 19 and TypeScript application built with Vite and Tailwind CSS. The Node/Express server in `server.ts` provides the local development host, health and translation endpoints, workflow exports, and static voice assets. A separate Laravel 13 application lives in `backend/` and provides versioned account and sync API routes.
+Wordloom v02 is a browser-first React application hosted by Express, with a separate Laravel API project in backend. The running React app uses browser-local data for reading and review. Laravel authentication and sync endpoints exist, but the React runtime does not initialize them, so accounts and cross-device sync are not active in the current app.
 
-The current React runtime is local-first. It reads and writes browser storage directly. The Laravel API, `WordloomApiClient`, and `OfflineSyncEngine` are implemented, but the client does not currently initialize the auth or sync engine; account sync is therefore not active in the running app.
+## Runtime boundaries
 
-## Application structure
-
-| Area | Responsibility |
+| Boundary | Current responsibility |
 |---|---|
-| `src/main.tsx`, `src/App.tsx` | Mounts the React application, coordinates views, and connects the host UI with the embedded review/library interface. |
-| `src/components/` | React screens and UI components, including the reader and 3D surfaces. |
-| `src/utils/bookStorage.ts` | Curated-book progress and local custom-book storage. |
-| `src/storage/` | Versioned browser repository, legacy-key migration, export/import, conflict resolution, and offline sync engine. |
-| `src/api/wordloomApi.ts` | Typed HTTP client for Laravel auth, sync, account export/import, and translation endpoints. |
-| `src/features/audio/` | Narrator catalogs, streamed word/book audio, offline audio packs, and device-voice fallback. |
-| `public/assets/aistudio/` | Embedded library/review application and built-in book content. |
-| `server.ts` | Express/Vite local host and app-side routes. |
-| `backend/` | Laravel API, Eloquent models, database migrations, and backend tests. |
+| React entry and shell: src/main.tsx, src/App.tsx | Mounts the app, owns the outer navigation and book state, loads the local generated catalog and book chapters, and renders the native React reader. App also hosts and bridges the embedded library/review document. |
+| Embedded UI: public/assets/aistudio/index_bc43a451.html | Supplies the library, review hub, games, settings and related interaction code inside an iframe. Some lookup handlers in this document call external translation and dictionary services directly. |
+| Review integration: src/utils/reviewGamesController.ts | Connects the embedded review UI to app callbacks and handles review/game, dictionary and audio behavior. This file is about 3,810 lines and is a large mixed-responsibility controller. |
+| Reader: src/components/ReaderView.tsx | React reading experience and reader dictionary interactions. |
+| Book storage: src/utils/bookStorage.ts and src/utils/bookImport.ts | Browser-local curated-book state, custom books and imported-book parsing/pagination. Custom book text and covers are local to the browser. |
+| User-data storage: src/storage/ | Versioned repository, legacy-key migration, export/import, conflict helpers, mutation queue and the currently unwired sync engine. |
+| Voice: src/features/audio/ | Reads narrator manifests, streams generated MP3, downloads audio to Cache Storage and falls back to device speech where generated speech is unavailable. |
+| Express host: server.ts | Starts Vite middleware in development and serves the built client in production; exposes health, translation, workflow-download and static voice-asset routes. |
+| Laravel API: backend/ | Separate Laravel 13 application with Sanctum auth, account data, sync, import/export and translation routes. It is not automatically proxied by the Express host. |
 
-## Data ownership and persistence
+The client uses an embedded iframe for the library/review UI and a native React view for book reading. Treat the iframe bridge as a real application boundary when changing events, state or audio callbacks.
 
-### Browser-owned data
+## Browser data and assets
 
-- Curated-book progress, favorites, and history use `wordloom-local-catalog-state-v1`.
-- Custom books use `wordloom-custom-books-v1`; their text and cover data remain in the browser.
-- The versioned local user-data repository stores settings, book progress, vocabulary/SRS records, reading metrics, pending sync mutations, and a sync cursor under the `wordloom-v2-*` keys.
-- The repository migrates supported legacy `wordloom-*` keys when it first initializes. Audio downloads use browser Cache Storage; generated catalog indexes are kept in an in-memory cache.
-- Imported/custom book contents are not part of the current Laravel sync schema.
+| Data | Current owner and storage |
+|---|---|
+| Curated-book progress, favorites and history | Browser storage key wordloom-local-catalog-state-v1, managed through src/utils/bookStorage.ts. |
+| Custom/imported book content and covers | Browser storage key wordloom-custom-books-v1. This content is not in the Laravel sync schema. |
+| User settings, progress, vocabulary/SRS, metrics, queued mutations and cursor | LocalUserDataRepository in localStorage under wordloom-v2-* keys, with additive migration from supported legacy keys. |
+| Downloaded voice audio | Browser Cache Storage named wordloom-voice-audio-v1; download indexes are kept in browser storage. |
+| Built-in catalog, chapters and covers | Static files under public/assets/aistudio/. The app can show preview books while the generated local catalog loads. |
+| Generated narrator audio | Private voice-assets collection served from /voice-assets by Express, or an optional static host configured with VITE_AUDIO_CDN_URL. The collection is not part of the Laravel database. |
 
-### Laravel-owned data model
+Laravel’s sync migration contains user settings, book progress, vocabulary entries, aggregate reading metrics and idempotency receipts. It does not contain book text, covers or MP3 data.
 
-The migration `backend/database/migrations/2026_12_19_210000_create_wordloom_sync_tables.php` creates:
+## Voice playback
 
-| Table | Cardinality and key constraints | Purpose |
-|---|---|---|
-| `user_settings` | One row per user; unique `user_id` | Language, learner level, reader voice/emotion, and graphics setting. |
-| `book_progress` | Many rows per user; unique (`user_id`, `book_id`) | Reading position, favorite/history state, and deletion timestamp. |
-| `vocabulary_entries` | Many rows per user; unique (`user_id`, `word_key`) | Word meaning, translations, SRS state, saved state, and deletion timestamp. |
-| `reading_metrics` | One row per user; unique `user_id` | Aggregate reading counters and streak. |
-| `sync_mutations` | Many rows per user; unique (`user_id`, `client_mutation_id`) | Idempotency receipts for accepted client mutations. |
+The settings-selected narrator maps to the generated Clara or Marcus catalog. Built-in book playback streams the catalog MP3 and can cache a book for offline playback. Popup word playback checks the selected narrator’s downloaded vocabulary pack, then the generated catalog. If no generated clip is available for that word, src/features/audio/wordloomVoiceReader.ts falls back to speech synthesis installed on the device. Custom and imported book narration also uses a device-local voice.
 
-These user-owned tables reference `users` with cascading deletes. Progress and vocabulary tables also index (`user_id`, `updated_at`) for user-scoped incremental pulls. `client_updated_at` preserves the client timestamp used by sync conflict logic; Laravel's `created_at` and `updated_at` record server-side persistence. Progress and vocabulary deletions are represented by `deleted_at` tombstones.
+The voice collection is a runtime asset, not a checked-in build dependency. Supply voice-assets at the repository root or configure a compatible audio CDN. If neither has the selected catalog, generated playback is unavailable and the word reader may use its documented device-voice fallback.
 
-Laravel's standard migrations also define users, sessions, password-reset tokens, personal-access tokens, cache, and queue tables. Database configuration defaults to SQLite when `DB_CONNECTION` is unset; `backend/.env.example` selects PostgreSQL. The actual connection is environment-specific and should be checked locally without exposing `.env` values.
+## Translation and API boundaries
 
-## Current sync boundary
+There are three translation paths in the current tree:
 
-The browser repository queues mutations and applies remote pulls. `OfflineSyncEngine` pushes pending mutations, acknowledges accepted IDs, then pulls changes from a saved cursor. The Laravel API provides `/api/v1/auth/*`, `/api/v1/sync/*`, export/import, and translation routes. These pieces have unit/feature tests, but no current React startup or view constructs `WordloomApiClient` or `OfflineSyncEngine`.
+- The embedded iframe contains direct browser-side translation and dictionary lookup calls.
+- Express exposes /api/translate and /api/translate-batch, with its own supported-language set, cache, rate limiting and parallel batch processing.
+- Laravel exposes /api/v1/translate and /api/v1/translate-batch with a different language set, provider configuration and fallback behavior. Its batch implementation calls each item sequentially, up to 60 items.
 
-Consequently, do not describe the app as currently syncing accounts or devices. Enabling sync requires deliberate runtime wiring, authentication/token lifecycle, account-switching behavior, and end-to-end verification. Preserve local reading when that work is added.
+The typed WordloomApiClient can address the Laravel API, but it is not the active React runtime’s unified translation boundary. Keep these paths documented as separate until one service is chosen and parity is verified.
 
-## Server and voice boundaries
+## Laravel API and sync status
 
-- `server.ts` serves the React/Vite app, `/api/health`, app-side translation and workflow routes, and `/voice-assets`.
-- Laravel is a separate backend service; the local Express server does not automatically proxy Laravel `/api/v1` requests.
-- Built-in books and vocabulary use pre-generated Clara/Marcus assets. Downloaded audio is cached locally; custom/imported-book narration uses a local device voice.
-- Large book text, covers, and voice shards are static/app assets or browser-local content, not relational database rows.
+Laravel defines public health, register and login routes; authenticated logout and current-user routes; authenticated sync pull/push, per-book progress and account export/import; and throttled translation routes. The registered auth routes do not currently include email verification, password reset or account deletion.
+
+The browser repository, API client and OfflineSyncEngine are implemented as modules, but the React runtime does not construct the API client or sync engine. Local changes can still enter the mutation queue, but the running app does not drain that queue.
+
+The current sync implementation has contract gaps that must be resolved before runtime wiring:
+
+- The client’s SyncPullPayload types bookProgress and vocabulary as arrays. Laravel casts both collections to objects in its pull response, so the client’s array iteration does not apply the returned records.
+- Laravel validates up to 500 mutations per push. OfflineSyncEngine sends the whole pending queue in one request and has no chunking or retry/backoff loop.
+- Pull uses updated_at >= since, has no pagination and advances a timestamp cursor to the current time. It does not use an updated_at plus record-id cursor.
+- Conflict behavior is close but not identical. Both sides use timestamps and merge some tied progress/vocabulary fields, but the client and server differ around vocabulary tombstones. Laravel also writes incoming metrics client_updated_at even when that timestamp is older, while the client keeps the later timestamp.
+- Account switching and an explicit sign-in merge-versus-replace flow are not wired in the UI.
+
+Treat these as known implementation gaps, not as guarantees in the API contract.
+
+## Database configuration
+
+The Laravel migration is the schema source of truth. Laravel config defaults to SQLite when DB_CONNECTION is unset; backend/.env.example selects PostgreSQL. The active database depends on the local environment, so neither file proves which connection is currently running.
+
+## Current structural debt
+
+- src/App.tsx is about 1,718 lines and combines shell composition, state and iframe integration.
+- src/utils/reviewGamesController.ts is about 3,810 lines and combines review/game, dictionary, DOM and audio responsibilities.
+- package.json still lists three, @types/three and @react-three/fiber, but the current src tree has no imports for them and no 3D component directories. The shelf treatment currently lives in the HTML/CSS UI.
+- Architecture and backend docs should distinguish active behavior from planned cloud-sync behavior.
 
 ## Engineering invariants
 
-- Keep browser data migrations additive and preserve user data.
-- Scope every server query and mutation to the authenticated user.
-- Keep account sync opt-in until authentication, account switching, conflict behavior, and recovery are verified.
-- Do not add custom-book text or generated audio to the relational schema without an explicit product and privacy decision.
-- Run the root type check, build, and tests for client changes; run Laravel tests for backend changes.
+- Preserve browser-local reading and existing storage keys when changing data flows.
+- Scope every Laravel account record and mutation to the authenticated user.
+- Do not enable account sync until response shapes, paging, conflict/tombstone behavior, retry handling and account switching are defined and verified.
+- Keep book text, private generated audio and credentials out of relational rows and client bundles.
+- For future runtime sync, keep the queue until accepted IDs are acknowledged and bind its ownership to the authenticated account.
+- Use LARAVEL_DATABASE_PLAN.md for the cloud-sync target and delivery steps; this document describes the current implementation.

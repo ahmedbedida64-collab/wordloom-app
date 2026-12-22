@@ -1,21 +1,20 @@
 # Wordloom Voice
 
-Wordloom uses pre-generated audio from the local `voice-assets` collection for built-in books and vocabulary. The collection is kept outside the published app bundle; `server.ts` serves it from `/voice-assets` during local development. Clara uses `voice-assets/clara`, and Marcus uses `voice-assets/marcus`.
+Wordloom uses generated narrator MP3 catalogs for built-in books and vocabulary when those assets are available. The collection is not checked into the application source. Express serves a local collection from /voice-assets, and a static audio host can be configured with VITE_AUDIO_CDN_URL.
+
+Clara uses voice-assets/clara and Marcus uses voice-assets/marcus. Each narrator directory contains books-manifest.json, vocab-manifest.json and the referenced MP3 files. Keep the collection at the repository root for local playback, or configure a CDN with the same manifest and relative-path layout.
 
 ## Settings and playback
 
-- **Test Voice** plays an eight-second sample from the shortest audiobook in the selected narrator's catalog.
-- Built-in books can stream their selected narrator audio or be saved for offline listening.
-- When the dictionary popup opens, it prepares the selected narrator's vocabulary index. The Listen button becomes available when preparation finishes, then streams the indexed word clip. The vocabulary pack can also be installed for offline word pronunciation.
-- Custom and imported books use an installed local English voice from the device. Their text is not sent to a speech service.
-- Offline audio is stored in browser Cache storage and can be removed in Settings. Browser storage can be evicted when device space is low.
+- Test Voice plays a short audiobook sample from the selected narrator’s catalog.
+- Built-in book playback streams the selected catalog MP3. A user can download book audio for offline playback; downloaded audio is stored in browser Cache Storage.
+- The popup Listen action follows the selected narrator setting. It checks the selected generated vocabulary pack, then the online/local generated narrator catalog. If the selected word has no generated clip or the catalog is unavailable, the word reader falls back to an installed device speech voice.
+- Custom and imported book narration uses a local device voice. Their text is not sent to a speech service.
+- The selected narrator’s manifests and indexes are fetched at runtime. A missing local collection can be supplied at the repository root or made available through the configured CDN.
+- Offline audio can be removed in Settings. Browser storage may be evicted by the browser when device space is low.
 
-## Audio data
-
-Each narrator directory contains `books-manifest.json`, `vocab-manifest.json`, and the MP3 files they reference. The reader validates the selected voice in each manifest and checks audiobook checksums during offline downloads. To test audio locally, keep the downloaded collection at the repository root as `voice-assets/clara` and `voice-assets/marcus`.
-
-For production, publish the selected audio collection to a static audio host or configure `VITE_AUDIO_CDN_URL` to a host containing the same manifests and relative paths. Do not copy the full collection into the web app build or commit it to the repository.
+The Laravel API does not serve or store MP3 audio.
 
 ## Private audio generation
 
-`tools/voice-generator/` contains the separate, private generation workflow. It requires `kokoro-js` and `ffmpeg`/`ffprobe` in a separate environment. Generated output is not part of the published app; follow `tools/voice-generator/README.md` and check source-text and voice-model distribution rights before publishing audio.
+tools/voice-generator/ contains the separate private generation workflow. It requires kokoro-js and ffmpeg/ffprobe in a separate environment. Generated output is not part of the published app. Follow tools/voice-generator/README.md and check source-text and voice-model distribution rights before publishing audio.

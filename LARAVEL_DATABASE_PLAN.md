@@ -4,14 +4,15 @@
 
 This document describes the current code and the remaining integration work. It does not authorize database or user-data changes.
 
-- The browser's `LocalUserDataRepository` is active. It stores versioned settings, book progress, vocabulary/SRS records, reading metrics, a mutation queue, and a sync cursor in localStorage. Curated-book state and custom-book contents also have separate browser-local keys.
-- The typed `WordloomApiClient`, `OfflineSyncEngine`, conflict-resolution logic, and Laravel API routes exist. A repository search found no runtime construction of the API client or sync engine in the React app; account login and cross-device sync are therefore not active in the current client.
-- Laravel's sync migration creates `user_settings`, `book_progress`, `vocabulary_entries`, `reading_metrics`, and `sync_mutations`, related to `users`. Per-user uniqueness and pull indexes are already defined; use the migration as the schema source of truth.
-- The Laravel import contract accepts settings, progress, vocabulary, and metrics. It does not currently import custom-book text. Keep custom books local unless a separate consent and product decision is made.
-- `backend/config/database.php` defaults to SQLite if `DB_CONNECTION` is not set. `backend/.env.example` selects PostgreSQL. Do not infer the active connection from either file alone, and do not inspect or publish secret values from `.env`.
+- The browser’s LocalUserDataRepository is active. It stores versioned settings, book progress, vocabulary/SRS records, reading metrics, a mutation queue and a sync cursor in localStorage. Curated-book state and custom-book contents use separate browser-local keys.
+- WordloomApiClient, OfflineSyncEngine, conflict-resolution helpers and Laravel API routes exist, but the React runtime does not construct the API client or sync engine. Account login and cross-device sync are not active in the current client. Local changes can queue without being drained.
+- Laravel’s migration creates user_settings, book_progress, vocabulary_entries, reading_metrics and sync_mutations, related to users. The migration is the schema source of truth. Laravel config defaults to SQLite when DB_CONNECTION is unset; backend/.env.example selects PostgreSQL.
+- The current pull response casts bookProgress and vocabulary to JSON objects, while the client expects arrays. Push accepts at most 500 mutations, but the client sends the entire pending queue without chunking or retry/backoff. Pull has no pagination and uses updated_at >= since with a time cursor. Conflict handling also differs for vocabulary tombstones and older metrics timestamps.
+- Laravel and Express translation APIs have different language lists, cache/provider behavior and batch processing. The iframe contains direct browser-side lookup calls; there is not one unified translation path.
+- Laravel import/export covers settings, progress, vocabulary and metrics, not custom-book text. Keep custom books local unless a separate consent and product decision is made.
+- The active database connection depends on the environment. Do not infer it from config or the example environment file, and do not inspect or publish secret values from .env.
 
-The current table relationships, client keys, and runtime boundaries are summarized in [ARCHITECTURE.md](./ARCHITECTURE.md).
-
+The current table relationships, client keys and runtime boundaries are summarized in ARCHITECTURE.md and backend/ARCHITECTURE.md.
 ## Goal
 
 Complete Wordloom's Laravel-backed account and sync architecture while preserving the shared React app for web, Windows, macOS, iOS, and Android. Reading and voice should continue to work offline. When a user signs in, supported personal data can sync across devices.

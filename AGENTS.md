@@ -2,30 +2,34 @@
 
 ## Repository overview
 
-- **Client:** React 19, TypeScript, Vite, Tailwind CSS v4, React Three Fiber, and Three.js.
-- **Local host:** `server.ts` runs Express with Vite middleware, app-side API routes, and local `/voice-assets`.
-- **Backend:** `backend/` is a separate Laravel 13 API with Sanctum, Eloquent models, and database migrations.
-- **Client persistence:** browser localStorage keeps book state, custom books, settings, vocabulary/SRS records, reading metrics, and the offline sync queue. Cache Storage holds explicitly downloaded audio.
-- **Sync status:** client API and offline sync modules plus Laravel endpoints exist, but the React runtime does not currently initialize account sync. Do not describe cross-device sync as active.
-- **Voice:** built-in book and vocabulary clips use the selected local Clara/Marcus catalog; custom-book speech uses a device-local voice.
+- Client: React 19 and TypeScript, built with Vite and Tailwind CSS.
+- Local host: server.ts runs Express with Vite middleware and app-side routes.
+- Backend: backend/ is a separate Laravel 13 API using Sanctum and Eloquent.
+- Browser persistence: curated-book state and custom books use browser-local storage; LocalUserDataRepository stores settings, progress, vocabulary/SRS state, metrics and the pending mutation queue. Cache Storage holds downloaded voice MP3.
+- Runtime sync: API client and sync modules exist, but React does not initialize login or sync. Do not describe cloud sync as active.
+- Voice: built-in audio comes from the selected Clara or Marcus generated MP3 catalog when available. Popup word audio checks the offline pack then catalog; unavailable generated word clips can fall back to local device speech. Custom/imported book narration uses a device voice.
+- UI structure: the outer React shell bridges a library/review iframe and renders the reading view in React. The iframe contains substantial legacy inline UI code.
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the current data boundaries and [LARAVEL_DATABASE_PLAN.md](./LARAVEL_DATABASE_PLAN.md) for the database model and sync roadmap.
+See ARCHITECTURE.md for current boundaries and known gaps. See LARAVEL_DATABASE_PLAN.md for the target account-sync plan.
 
 ## Development rules
 
-1. Keep changes surgical and preserve existing local user data. Do not remove browser keys, alter database contents, or introduce destructive migrations without explicit approval.
-2. Keep TypeScript safe and run `npm run lint`, `npm run build`, and the focused tests that cover a change. `npm test` runs the client regression suite through `tsx`.
-3. Keep 3D renderers modular under `src/components/library3d/` and `src/components/scenes3d/`. Follow the existing Tailwind/CSS-variable patterns in `src/index.css`.
-4. Preserve keyboard access, semantic controls, and touch targets of at least 44px where practical.
-5. Before backend changes, read `backend/AGENTS.md`; run Laravel checks only when PHP dependencies and a test database are available.
-6. Preserve unrelated worktree changes. Never commit secrets, generated assets, or private voice-generation material.
+1. Read ARCHITECTURE.md before changing cross-layer data, audio, translation or sync behavior.
+2. Keep browser data migrations additive and preserve user data. Do not remove local keys or run destructive database changes without a migration and data-preservation review.
+3. Keep iframe and React bridge events aligned when changing the embedded review or library UI.
+4. Keep cloud sync opt-in until contract shape, pagination, retries, tombstones and account switching are verified.
+5. Do not add 3D renderer modules based on the unused package dependencies. The current UI has no React Three Fiber or Three.js imports.
+6. Preserve keyboard access, semantic controls and usable touch targets.
+7. Before backend changes, read backend/AGENTS.md and verify the Laravel route, controller, migration and test contract together.
+8. For client code changes, run npm run lint, npm run build and npm test. For backend changes, run cd backend && php artisan test when PHP dependencies and a test database are available.
+9. Preserve unrelated worktree changes. Never commit secrets, generated assets or private voice-generation material.
 
 ## Common commands
 
 | Purpose | Command |
 |---|---|
-| Start the local client/server | `npm run dev` |
-| Type-check | `npm run lint` |
-| Production build | `npm run build` |
-| Client tests | `npm test` |
-| Laravel tests | `cd backend && php artisan test` |
+| Start the local client/server | npm run dev |
+| Type-check | npm run lint |
+| Production build | npm run build |
+| Client tests | npm test |
+| Laravel tests | cd backend && php artisan test |
