@@ -12,7 +12,8 @@ This document describes the current code and the remaining integration work. It 
 - Laravel import/export covers settings, progress, vocabulary and metrics, not custom-book text. Keep custom books local unless a separate consent and product decision is made.
 - The active database connection depends on the environment. Do not infer it from config or the example environment file, and do not inspect or publish secret values from .env.
 
-The current table relationships, client keys and runtime boundaries are summarized in ARCHITECTURE.md and backend/ARCHITECTURE.md.
+The current table relationships, client keys and runtime boundaries are summarized in [ARCHITECTURE.md](./ARCHITECTURE.md). The backend architecture pointer refers to that same source of truth.
+
 ## Goal
 
 Complete Wordloom's Laravel-backed account and sync architecture while preserving the shared React app for web, Windows, macOS, iOS, and Android. Reading and voice should continue to work offline. When a user signs in, supported personal data can sync across devices.

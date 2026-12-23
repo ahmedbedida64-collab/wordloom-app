@@ -7,10 +7,10 @@
 - Backend: backend/ is a separate Laravel 13 API using Sanctum and Eloquent.
 - Browser persistence: curated-book state and custom books use browser-local storage; LocalUserDataRepository stores settings, progress, vocabulary/SRS state, metrics and the pending mutation queue. Cache Storage holds downloaded voice MP3.
 - Runtime sync: API client and sync modules exist, but React does not initialize login or sync. Do not describe cloud sync as active.
-- Voice: built-in audio comes from the selected Clara or Marcus generated MP3 catalog when available. Popup word audio checks the offline pack then catalog; unavailable generated word clips can fall back to local device speech. Custom/imported book narration uses a device voice.
+- Voice: book audio comes from the selected Clara or Marcus generated MP3 catalog. Popup word audio has its own database-word reader and checks the offline word pack then catalog; it never falls back to browser/device speech. Custom/imported page reading also uses only the word voice database.
 - UI structure: the outer React shell bridges a library/review iframe and renders the reading view in React. The iframe contains substantial legacy inline UI code.
 
-See ARCHITECTURE.md for current boundaries and known gaps. See LARAVEL_DATABASE_PLAN.md for the target account-sync plan.
+See ARCHITECTURE.md for current boundaries and known gaps, CLEANUP.md for cleanup history and maintenance follow-ups, and LARAVEL_DATABASE_PLAN.md for the target account-sync plan.
 
 ## Development rules
 

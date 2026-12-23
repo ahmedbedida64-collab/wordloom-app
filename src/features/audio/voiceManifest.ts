@@ -67,6 +67,16 @@ export function getLocalVoiceAssetBaseUrl(voice: AudioVoiceKey): string {
   return voice === 'am_michael' ? '/voice-assets/marcus' : '/voice-assets/clara';
 }
 
+export function getCdnVoiceAssetBaseUrl(
+  voice: AudioVoiceKey,
+  overrideBaseUrl?: string
+): string {
+  const baseUrl = normalizeAudioBaseUrl(overrideBaseUrl ?? readEnvBaseUrl());
+  if (!baseUrl) return '';
+  const narratorFolder = voice === 'am_michael' ? 'marcus' : 'clara';
+  return `${baseUrl}/${narratorFolder}`;
+}
+
 const DEFAULT_BOOK_MANIFEST_FILE = 'books-manifest.json';
 const DEFAULT_VOCAB_MANIFEST_FILE = 'vocab-manifest.json';
 

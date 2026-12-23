@@ -2,14 +2,12 @@ export const SYNC_SCHEMA_VERSION = 2 as const;
 
 export type SyncEntityType = 'settings' | 'book_progress' | 'vocabulary' | 'metrics';
 export type MutationOperation = 'upsert' | 'delete';
-export type GraphicsMode = 'on' | 'off';
 
 export interface UserSettingsRecord {
   motherLanguage: string;
   learnerLevel: string;
   readerVoice: string;
   readerEmotion: string;
-  graphicsMode: GraphicsMode;
   updatedAt: string;
 }
 

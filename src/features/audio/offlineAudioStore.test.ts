@@ -5,6 +5,7 @@ import {
   downloadVocabPack,
   getDownloadedBookMeta,
   getDownloadedVocabMeta,
+  removeBookAudio,
   type DownloadedVocabMeta,
 } from './offlineAudioStore';
 import { clearAudioManifestCaches, type VocabAudioManifest } from './voiceManifest';
@@ -44,7 +45,7 @@ function installFakeBrowser(t: TestContext) {
   return { storage, cachedResponses, cache };
 }
 
-test('book download uses the selected narrator path and replaces the previous narrator cache', async (t) => {
+test('book downloads preserve both narrator caches and can remove one voice independently', async (t) => {
   const { storage, cachedResponses } = installFakeBrowser(t);
   const previousUrl = '/voice-assets/clara/books/af_heart/sample.mp3';
   storage.set(
@@ -94,9 +95,16 @@ test('book download uses the selected narrator path and replaces the previous na
 
   assert.deepEqual(requestedUrls, ['/voice-assets/marcus/books/am_michael/sample.mp3']);
   assert.equal(meta.voice, 'am_michael');
-  assert.equal(getDownloadedBookMeta('sample')?.voice, 'am_michael');
-  assert.equal(cachedResponses.has(previousUrl), false);
+  assert.equal(getDownloadedBookMeta('sample', 'am_michael')?.voice, 'am_michael');
+  assert.equal(getDownloadedBookMeta('sample', 'af_heart')?.voice, 'af_heart');
+  assert.equal(cachedResponses.has(previousUrl), true);
   assert.equal(cachedResponses.has(meta.url), true);
+
+  assert.equal(await removeBookAudio('sample', 'am_michael'), true);
+  assert.equal(getDownloadedBookMeta('sample', 'am_michael'), null);
+  assert.equal(getDownloadedBookMeta('sample', 'af_heart')?.voice, 'af_heart');
+  assert.equal(cachedResponses.has(previousUrl), true);
+  assert.equal(cachedResponses.has(meta.url), false);
 });
 
 test('book playback streams the selected narrator instead of using a mismatched offline copy', async (t) => {

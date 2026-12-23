@@ -32,7 +32,6 @@ export const LEGACY_V1_KEYS = {
   LEVEL: 'wordloom-level',
   VOICE: 'wordloom-voice',
   EMOTION: 'wordloom-emotion',
-  GRAPHICS: 'wordloom-graphics',
   SAVED_WORDS: 'wordloom-saved-words',
   VOCABULARY_RECORDS: 'wordloom-vocabulary-records',
   CUSTOM_TRANSLATIONS: 'wordloom-custom-translations',
@@ -89,7 +88,6 @@ function defaultSettings(timestamp = nowIso()): UserSettingsRecord {
     learnerLevel: 'A1',
     readerVoice: 'clara-female-human',
     readerEmotion: 'tender',
-    graphicsMode: 'on',
     updatedAt: timestamp,
   };
 }
@@ -123,7 +121,6 @@ function sanitizeImportedSettings(raw: unknown, fallbackTs: string): UserSetting
     learnerLevel: typeof raw.learnerLevel === 'string' ? raw.learnerLevel.slice(0, 8) : 'A1',
     readerVoice: typeof raw.readerVoice === 'string' ? raw.readerVoice.slice(0, 64) : 'clara-female-human',
     readerEmotion: typeof raw.readerEmotion === 'string' ? raw.readerEmotion.slice(0, 32) : 'tender',
-    graphicsMode: raw.graphicsMode === 'off' ? 'off' : 'on',
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : fallbackTs,
   };
 }
@@ -244,7 +241,6 @@ export class LocalUserDataRepository implements UserDataRepository {
         learnerLevel: this.storage.getItem(LEGACY_V1_KEYS.LEVEL) || 'A1',
         readerVoice: this.storage.getItem(LEGACY_V1_KEYS.VOICE) || 'clara-female-human',
         readerEmotion: this.storage.getItem(LEGACY_V1_KEYS.EMOTION) || 'tender',
-        graphicsMode: this.storage.getItem(LEGACY_V1_KEYS.GRAPHICS) === 'off' ? 'off' : 'on',
         updatedAt: migratedAt,
       };
       this.writeJson(V2_STORAGE_KEYS.SETTINGS, settings);
@@ -371,7 +367,6 @@ export class LocalUserDataRepository implements UserDataRepository {
       learnerLevel: typeof raw.learnerLevel === 'string' ? raw.learnerLevel : 'A1',
       readerVoice: typeof raw.readerVoice === 'string' ? raw.readerVoice : 'clara-female-human',
       readerEmotion: typeof raw.readerEmotion === 'string' ? raw.readerEmotion : 'tender',
-      graphicsMode: raw.graphicsMode === 'off' ? 'off' : 'on',
       updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso(),
     };
   }

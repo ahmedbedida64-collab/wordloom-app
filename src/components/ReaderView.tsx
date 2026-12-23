@@ -10,14 +10,12 @@ import {
   Square,
   Trash2,
   Volume2,
-  X,
 } from 'lucide-react';
 import {
   extractContainingSentence,
   tokenizeParagraphWords,
 } from '../utils/reviewGames';
 import type { BookChapterData, PreviewBook, WordloomMood } from '../utils/bookStorage';
-import type { DictionaryLookupSnapshot } from '../utils/reviewGamesController';
 import { getSoundById, getSpeechSpeed, normalizeEmotionId, normalizeVoiceId } from '../voiceSettings';
 import { getSharedUserDataRepository } from '../storage/localUserDataRepository';
 import {
@@ -25,16 +23,16 @@ import {
   formatAudioDuration,
   formatByteSize,
   getDownloadedBookMeta,
-  isDownloadedBookAudioForVoice,
-  preloadVocabAudioCatalog,
   removeBookAudio,
   resolveBookAudioSource,
-  speakText,
-  speakWord,
   stopAllVoicePlayback,
   type BookAudioEntry,
   type DownloadedBookMeta,
 } from '../features/audio/wordloomVoiceReader';
+import {
+  speakDatabasePhrase,
+} from '../features/audio/databaseWordVoiceReader';
+import type { AudioVoiceKey } from '../features/audio/voiceManifest';
 
 interface ActiveCustomNarration {
   abortController: AbortController;
@@ -70,7 +68,6 @@ interface ReaderViewProps {
   pageIndex: number;
   loading: boolean;
   mood: WordloomMood;
-  dictionarySnapshot: DictionaryLookupSnapshot | null;
   onBackToLibrary: () => void;
   onChangePage: (nextPageIndex: number) => void;
   onTapWord: (opts: {
@@ -80,8 +77,6 @@ interface ReaderViewProps {
     bookTitle: string;
     bookLevel: string;
   }) => void;
-  onCloseDictionary: () => void;
-  onSaveWord: (key: string, sentence?: string, surface?: string) => void;
 }
 
 const MOOD_SURFACE: Record<
@@ -149,17 +144,14 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   pageIndex,
   loading,
   mood,
-  dictionarySnapshot,
   onBackToLibrary,
   onChangePage,
   onTapWord,
-  onCloseDictionary,
-  onSaveWord,
 }) => {
   const [rulerEnabled, setRulerEnabled] = useState(false);
   const [rulerY, setRulerY] = useState(140);
 
-  // Custom/imported book device-voice narration state
+  // Custom/imported book database-word narration state
   const [isReadingPage, setIsReadingPage] = useState(false);
 
   // Built-in book audio streaming / offline playback state
@@ -171,6 +163,8 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const [bookAudioBaseUrl, setBookAudioBaseUrl] = useState('');
   const [bookManifestVersion, setBookManifestVersion] = useState('');
   const [downloadedMeta, setDownloadedMeta] = useState<DownloadedBookMeta | null>(null);
+  const [downloadedVoiceMetas, setDownloadedVoiceMetas] = useState<DownloadedBookMeta[]>([]);
+  const [downloadVoiceChoice, setDownloadVoiceChoice] = useState<AudioVoiceKey | 'both'>('af_heart');
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [downloadPercent, setDownloadPercent] = useState<number | null>(null);
@@ -178,9 +172,6 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
   // Shared status message & dictionary pronunciation state
   const [narrationMessage, setNarrationMessage] = useState('');
-  const [dictVoiceStatus, setDictVoiceStatus] = useState('');
-  const [isPronouncingWord, setIsPronouncingWord] = useState(false);
-  const [isDictVoiceReady, setIsDictVoiceReady] = useState(false);
 
   const paperRef = useRef<HTMLElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -188,12 +179,16 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   const bookAudioRef = useRef<HTMLAudioElement | null>(null);
   const bookObjectUrlRef = useRef<string>('');
   const downloadAbortRef = useRef<AbortController | null>(null);
-  const dictAbortRef = useRef<AbortController | null>(null);
 
   const isCustomBook = Boolean(book.isCustom);
   const theme = MOOD_SURFACE[mood];
   const currentChapter = chapters[pageIndex];
   const paragraphs = currentChapter?.paragraphs ?? [];
+  const downloadTargetVoices: AudioVoiceKey[] =
+    downloadVoiceChoice === 'both' ? ['af_heart', 'am_michael'] : [downloadVoiceChoice];
+  const isDownloadChoiceComplete = downloadTargetVoices.every((voice) =>
+    downloadedVoiceMetas.some((meta) => meta.voice === voice)
+  );
 
   const getSelectedBookAudioVoice = () => {
     try {
@@ -247,6 +242,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   useEffect(() => {
     if (isCustomBook) {
       setDownloadedMeta(null);
+      setDownloadedVoiceMetas([]);
       setBookAudioEntry(null);
       setBookAudioBaseUrl('');
       setBookManifestVersion('');
@@ -257,14 +253,12 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     setBookAudioEntry(null);
     setBookAudioBaseUrl('');
     setBookManifestVersion('');
-    const existing = getDownloadedBookMeta(book.id);
-    const matchingVoiceDownload = isDownloadedBookAudioForVoice(
-      existing,
-      getSelectedBookAudioVoice()
-    )
-      ? existing
-      : null;
+    const claraDownload = getDownloadedBookMeta(book.id, 'af_heart');
+    const marcusDownload = getDownloadedBookMeta(book.id, 'am_michael');
+    const matchingVoiceDownload = getDownloadedBookMeta(book.id, getSelectedBookAudioVoice());
+    setDownloadedVoiceMetas([claraDownload, marcusDownload].filter((meta): meta is DownloadedBookMeta => Boolean(meta)));
     setDownloadedMeta(matchingVoiceDownload);
+    setDownloadVoiceChoice(getSelectedBookAudioVoice());
     if (matchingVoiceDownload) {
       setDuration(matchingVoiceDownload.durationSec || 0);
       setBookAudioKind('offline');
@@ -403,40 +397,48 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     downloadAbortRef.current = controller;
 
     try {
-      let entry = bookAudioEntry;
-      let version = bookManifestVersion;
-      let baseUrl = bookAudioBaseUrl;
-      if (!entry || !entry.path) {
+      const voices: AudioVoiceKey[] =
+        downloadVoiceChoice === 'both' ? ['af_heart', 'am_michael'] : [downloadVoiceChoice];
+      let downloadedBytes = 0;
+      for (const [index, voice] of voices.entries()) {
+        if (getDownloadedBookMeta(book.id, voice)) continue;
         const source = await resolveBookAudioSource(book.id, {
           isCustom: false,
           signal: controller.signal,
-          voice: getSelectedBookAudioVoice(),
+          voice,
         });
         if (source.kind !== 'stream' || !source.entry) {
-          throw new Error(source.reason || 'Book audio is not available for offline download yet.');
+          throw new Error(source.reason || `Audio for ${voice === 'af_heart' ? 'Clara' : 'Marcus'} is not available.`);
         }
-        entry = source.entry;
-        version = source.manifestVersion;
-        baseUrl = source.baseUrl;
-        setBookAudioEntry(entry);
-        setBookAudioBaseUrl(source.baseUrl);
-        setBookManifestVersion(version);
+        const meta = await downloadBookAudio(source.entry, book.title, source.manifestVersion, {
+          baseUrl: source.baseUrl,
+          signal: controller.signal,
+          onProgress: (progress) => {
+            const perVoice = progress.percent ?? 0;
+            const overall = Math.round(((index + perVoice / 100) / voices.length) * 100);
+            setDownloadPercent(overall);
+            setNarrationMessage(
+              `Downloading ${voice === 'af_heart' ? 'Clara' : 'Marcus'} audio: ${overall}%`
+            );
+          },
+        });
+        downloadedBytes += meta.bytes;
       }
-
-      const meta = await downloadBookAudio(entry, book.title, version, {
-        baseUrl,
-        signal: controller.signal,
-        onProgress: (p) => {
-          setDownloadPercent(p.percent);
-          if (typeof p.percent === 'number') {
-            setNarrationMessage(`Downloading offline audio: ${p.percent}% (${formatByteSize(p.loadedBytes)} of ${formatByteSize(p.totalBytes)})`);
-          }
-        },
-      });
-      setDownloadedMeta(meta);
-      setBookAudioKind('offline');
-      setDuration(meta.durationSec || duration);
-      setNarrationMessage(`Downloaded ${formatByteSize(meta.bytes)} for offline playback.`);
+      const nextMetas = ['af_heart', 'am_michael']
+        .map((voice) => getDownloadedBookMeta(book.id, voice as AudioVoiceKey))
+        .filter((meta): meta is DownloadedBookMeta => Boolean(meta));
+      setDownloadedVoiceMetas(nextMetas);
+      const selectedMeta = getDownloadedBookMeta(book.id, getSelectedBookAudioVoice());
+      setDownloadedMeta(selectedMeta);
+      if (selectedMeta) {
+        setBookAudioKind('offline');
+        setDuration(selectedMeta.durationSec || duration);
+      }
+      setNarrationMessage(
+        downloadedBytes
+          ? `Saved ${formatByteSize(downloadedBytes)} for offline playback.`
+          : 'The selected narrator audio is already saved offline.'
+      );
     } catch (error) {
       if (!controller.signal.aborted) {
         setNarrationMessage(
@@ -450,12 +452,19 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     }
   };
 
-  const handleRemoveBookDownload = async () => {
-    stopBookAudio();
-    const removed = await removeBookAudio(book.id);
-    setDownloadedMeta(null);
-    setBookAudioKind(bookAudioEntry?.path ? 'stream' : 'unavailable');
-    setNarrationMessage(removed ? 'Removed offline audio from this device.' : '');
+  const handleRemoveBookDownload = async (voice: AudioVoiceKey) => {
+    if (voice === getSelectedBookAudioVoice()) stopBookAudio();
+    const removed = await removeBookAudio(book.id, voice);
+    const nextMetas = ['af_heart', 'am_michael']
+      .map((candidate) => getDownloadedBookMeta(book.id, candidate as AudioVoiceKey))
+      .filter((meta): meta is DownloadedBookMeta => Boolean(meta));
+    setDownloadedVoiceMetas(nextMetas);
+    const selectedMeta = getDownloadedBookMeta(book.id, getSelectedBookAudioVoice());
+    setDownloadedMeta(selectedMeta);
+    if (!selectedMeta) setBookAudioKind(bookAudioEntry?.path ? 'stream' : 'unavailable');
+    setNarrationMessage(
+      removed ? `Removed ${voice === 'af_heart' ? 'Clara' : 'Marcus'} audio from this device.` : ''
+    );
   };
 
   const readCurrentCustomPage = async () => {
@@ -488,34 +497,35 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     };
     customNarrationRef.current = active;
     setIsReadingPage(true);
-    setNarrationMessage('Starting local device voice…');
+    setNarrationMessage('Reading from the word voice database…');
 
+    let missingWordCount = 0;
     try {
       for (const text of chunks) {
         if (customNarrationRef.current !== active) return;
-        const outcome = await speakText(text, {
+        const outcome = await speakDatabasePhrase(text, {
           signal: active.abortController.signal,
           rate,
-          preferredGender: profile.gender,
+          voicePresetId: profile.voicePresetId,
         });
         if (customNarrationRef.current !== active) return;
+        missingWordCount += outcome.missingWords?.length ?? 0;
         if (!outcome.played) {
           if (!active.abortController.signal.aborted) {
             setNarrationMessage(
-              outcome.error ||
-                'No local English voice is installed on this device for custom-book narration.'
+              outcome.error || 'No matching clips were found in the word voice database.'
             );
           }
           return;
         }
-        setNarrationMessage(
-          outcome.voice
-            ? `Reading with local voice: ${outcome.voice.name}`
-            : 'Reading with local device voice…'
-        );
+        setNarrationMessage('Reading from the word voice database…');
       }
       if (customNarrationRef.current === active) {
-        setNarrationMessage('Finished reading this page.');
+        setNarrationMessage(
+          missingWordCount
+            ? `Finished reading this page. ${missingWordCount} word${missingWordCount === 1 ? '' : 's'} had no database audio.`
+            : 'Finished reading this page from the word voice database.'
+        );
       }
     } finally {
       if (customNarrationRef.current === active) {
@@ -524,79 +534,6 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
       }
     }
   };
-
-  const handlePronounceDictionaryWord = async () => {
-    if (!dictionarySnapshot) return;
-    dictAbortRef.current?.abort();
-    const controller = new AbortController();
-    dictAbortRef.current = controller;
-    setIsPronouncingWord(true);
-    setDictVoiceStatus('Playing…');
-
-    let savedVoice = '';
-    try {
-      savedVoice = getSharedUserDataRepository().getSettings().readerVoice || '';
-    } catch {
-      // ignore
-    }
-    const profile = getSoundById(normalizeVoiceId(savedVoice));
-
-    try {
-      const outcome = await speakWord(dictionarySnapshot.displayWord, {
-        signal: controller.signal,
-        rate: 0.9,
-        preferredGender: profile.gender,
-        voicePresetId: profile.voicePresetId,
-      });
-      if (controller.signal.aborted) return;
-      if (outcome.played) {
-        setDictVoiceStatus(
-          outcome.source === 'vocab-pack'
-            ? 'Played from offline vocabulary pack.'
-            : outcome.source === 'vocab-catalog'
-              ? 'Played from the selected Wordloom narrator catalog.'
-              : outcome.voice
-                ? `Not in generated catalog · played via local voice (${outcome.voice.name}).`
-                : 'Played via local device voice.'
-        );
-      } else {
-        setDictVoiceStatus(
-          outcome.error ||
-            'Download the offline vocabulary pack or install a local English voice on this device.'
-        );
-      }
-    } finally {
-      if (dictAbortRef.current === controller) {
-        dictAbortRef.current = null;
-        setIsPronouncingWord(false);
-      }
-    }
-  };
-
-  useEffect(() => {
-    if (!dictionarySnapshot) return;
-
-    const controller = new AbortController();
-    setIsDictVoiceReady(false);
-    void preloadVocabAudioCatalog(selectedVocabVoice, { signal: controller.signal })
-      .catch(() => false)
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsDictVoiceReady(true);
-        }
-      });
-
-    return () => controller.abort();
-  }, [dictionarySnapshot?.key, selectedVocabVoice]);
-
-  useEffect(() => {
-    setDictVoiceStatus('');
-    setIsPronouncingWord(false);
-    return () => {
-      dictAbortRef.current?.abort();
-      dictAbortRef.current = null;
-    };
-  }, [dictionarySnapshot?.key]);
 
   useEffect(() => {
     if (!isCustomBook) return;
@@ -617,14 +554,9 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
 
       if (event.key === 'Escape') {
-        if (dictionarySnapshot) {
-          event.preventDefault();
-          onCloseDictionary();
-        }
         return;
       }
 
-      if (dictionarySnapshot) return;
       if (event.key === 'ArrowLeft' && pageIndex > 0) {
         event.preventDefault();
         onChangePage(pageIndex - 1);
@@ -636,7 +568,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [chapters.length, dictionarySnapshot, onChangePage, onCloseDictionary, pageIndex]);
+  }, [chapters.length, onChangePage, pageIndex]);
 
   const handlePaperPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!rulerEnabled || !paperRef.current) return;
@@ -678,7 +610,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             <button
               type="button"
               aria-pressed={isReadingPage}
-              aria-label={isReadingPage ? 'Stop reading this page' : 'Read this page with device voice'}
+              aria-label={isReadingPage ? 'Stop reading this page' : 'Read this page from the word database'}
               disabled={loading || !paragraphs.length}
               onClick={() => void readCurrentCustomPage()}
               className={`inline-flex items-center gap-2 min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium border transition-colors disabled:opacity-40 ${
@@ -727,6 +659,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
       {/* Compact Book Audio Control Strip (Built-in books only) */}
       {!isCustomBook && bookAudioOpen && (
+        <>
         <div
           className={`flex flex-wrap items-center gap-3 px-4 sm:px-6 py-2.5 border-b text-xs sm:text-sm ${theme.chrome}`}
           aria-label="Wordloom Voice audio controls"
@@ -774,7 +707,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className={`text-[11px] sm:text-xs font-medium ${theme.muted}`}>
               {bookAudioKind === 'offline'
                 ? `Offline${downloadedMeta ? ` · ${formatByteSize(downloadedMeta.bytes)}` : ''}`
@@ -783,37 +716,58 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                   : 'Audio unavailable'}
             </span>
 
-            {downloadedMeta ? (
-              <button
-                type="button"
-                onClick={() => void handleRemoveBookDownload()}
-                className={`inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium border ${theme.border} hover:opacity-80`}
-              >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Remove</span>
-              </button>
-            ) : (
-              bookAudioKind !== 'unavailable' && (
-                <button
-                  type="button"
-                  onClick={() => void handleDownloadBook()}
-                  className={`inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium border ${theme.border} hover:opacity-80`}
-                >
-                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>
-                    {isDownloading
-                      ? downloadPercent !== null
-                        ? `Cancel (${downloadPercent}%)`
-                        : 'Cancel'
-                      : bookAudioEntry
-                        ? `Save offline (${formatByteSize(bookAudioEntry.bytes)})`
-                        : 'Save offline'}
-                  </span>
-                </button>
-              )
-            )}
+            <label className="sr-only" htmlFor="book-download-voice-choice">Download voice</label>
+            <select
+              id="book-download-voice-choice"
+              value={downloadVoiceChoice}
+              disabled={isDownloading}
+              onChange={(event) =>
+                setDownloadVoiceChoice(event.target.value as AudioVoiceKey | 'both')
+              }
+              className={`min-h-[36px] rounded-lg border bg-transparent px-2.5 text-xs ${theme.border}`}
+            >
+              <option value="af_heart">Clara</option>
+              <option value="am_michael">Marcus</option>
+              <option value="both">Both voices</option>
+            </select>
+            <button
+              type="button"
+              disabled={isDownloading || isDownloadChoiceComplete}
+              onClick={() => void handleDownloadBook()}
+              className={`inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-medium border ${theme.border} hover:opacity-80 disabled:opacity-50`}
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {isDownloading
+                  ? downloadPercent !== null
+                    ? `Cancel (${downloadPercent}%)`
+                    : 'Cancel'
+                  : isDownloadChoiceComplete
+                    ? 'Saved offline'
+                    : `Save ${downloadVoiceChoice === 'both' ? 'both' : downloadVoiceChoice === 'af_heart' ? 'Clara' : 'Marcus'} offline`}
+              </span>
+            </button>
           </div>
         </div>
+        {downloadedVoiceMetas.length > 0 && (
+          <div className={`flex flex-wrap items-center gap-2 px-4 sm:px-6 pb-2 text-xs ${theme.chrome}`}>
+            <span className={theme.muted}>Saved:</span>
+            {downloadedVoiceMetas.map((meta) => (
+              <span key={`${meta.id}-${meta.voice}`} className="inline-flex items-center gap-1 rounded-full border border-current/15 px-2 py-1">
+                {meta.voice === 'am_michael' ? 'Marcus' : 'Clara'} · {formatByteSize(meta.bytes)}
+                <button
+                  type="button"
+                  aria-label={`Remove ${meta.voice === 'am_michael' ? 'Marcus' : 'Clara'} audio download`}
+                  onClick={() => void handleRemoveBookDownload(meta.voice as AudioVoiceKey)}
+                  className="ml-1 inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded hover:bg-black/5"
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        </>
       )}
 
       {/* Main Antique Paper Reading Surface */}
@@ -922,125 +876,6 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         </button>
       </footer>
 
-      {/* Accessible Native React Dictionary Lookup Modal */}
-      {dictionarySnapshot && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="native-dict-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onCloseDictionary();
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
-        >
-          <div
-            className={`w-full max-w-md rounded-2xl border p-5 sm:p-6 shadow-2xl ${theme.paper}`}
-          >
-            <div className="flex items-start justify-between gap-4 pb-3 border-b border-current/12">
-              <div>
-                <span className={`text-xs uppercase tracking-wider font-semibold ${theme.muted}`}>
-                  {dictionarySnapshot.pos || 'Word'}
-                </span>
-                <div className="flex flex-wrap items-center gap-2.5 mt-0.5">
-                  <h2
-                    id="native-dict-title"
-                    className="text-2xl font-semibold"
-                    style={{ fontFamily: 'var(--font-display)' }}
-                  >
-                    {dictionarySnapshot.displayWord}
-                  </h2>
-                  {dictionarySnapshot.ipa && (
-                    <span className={`text-sm font-mono ${theme.muted}`}>
-                      {dictionarySnapshot.ipa}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Close dictionary"
-                onClick={onCloseDictionary}
-                className={`inline-flex items-center justify-center w-10 h-10 rounded-lg border ${theme.border} hover:opacity-80`}
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="py-4 space-y-4">
-              <div>
-                <span className={`block text-xs uppercase tracking-wider font-semibold ${theme.muted}`}>
-                  Translation · {dictionarySnapshot.languageLabel}
-                </span>
-                <p className="mt-1 text-lg font-semibold" dir="auto">
-                  {dictionarySnapshot.translation || 'Translating…'}
-                </p>
-              </div>
-
-              <div className="pt-3 border-t border-current/10">
-                <span className={`block text-xs uppercase tracking-wider font-semibold ${theme.muted}`}>
-                  Meaning
-                </span>
-                <p className="mt-1 text-sm leading-relaxed">
-                  {dictionarySnapshot.definition ||
-                    `Encountered in "${dictionarySnapshot.bookTitle}".`}
-                </p>
-              </div>
-
-              {dictionarySnapshot.cleanContext && dictionarySnapshot.targetLang !== 'en' && (
-                <div className="pt-3 border-t border-current/10 space-y-1">
-                  <span className={`block text-xs uppercase tracking-wider font-semibold ${theme.muted}`}>
-                    In This Book
-                  </span>
-                  <p className="text-sm italic opacity-90">
-                    “{dictionarySnapshot.cleanContext}”
-                  </p>
-                  {dictionarySnapshot.phraseTranslation && (
-                    <p className={`text-sm ${theme.muted}`} dir="auto">
-                      {dictionarySnapshot.phraseTranslation}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-current/12">
-              <div>
-                <button
-                  type="button"
-                  aria-label={`Pronounce ${dictionarySnapshot.displayWord}`}
-                  disabled={isPronouncingWord || !isDictVoiceReady}
-                  onClick={() => void handlePronounceDictionaryWord()}
-                  className={`inline-flex items-center gap-1 min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold border ${theme.border} hover:opacity-80 disabled:opacity-50`}
-                >
-                  <Volume2 className="w-4 h-4" aria-hidden="true" />
-                  <span>
-                    {!isDictVoiceReady ? 'Preparing…' : isPronouncingWord ? 'Playing…' : 'Listen'}
-                  </span>
-                </button>
-                {(dictVoiceStatus || !isDictVoiceReady) && (
-                  <p className={`mt-1 max-w-[190px] text-xs ${theme.muted}`} role="status" aria-live="polite">
-                    {dictVoiceStatus || 'Preparing the selected narrator…'}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                disabled={dictionarySnapshot.isSaved}
-                onClick={() =>
-                  onSaveWord(
-                    dictionarySnapshot.key,
-                    dictionarySnapshot.cleanContext,
-                    dictionarySnapshot.displayWord
-                  )
-                }
-                className={`inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60 ${theme.accentBtn}`}
-              >
-                {dictionarySnapshot.isSaved ? '✓ In Review' : '+ Add to Review'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 };

@@ -2,7 +2,7 @@
 
 This directory contains Wordloom’s separate Laravel 13 API. It provides Sanctum auth routes, user-owned reading data, sync push/pull, account import/export and translation proxy routes.
 
-The current React runtime does not initialize the API client or sync engine. Local reading and review continue to use browser storage. See [the API architecture](ARCHITECTURE.md) for the current route, database and sync contract, and [the repository architecture](../ARCHITECTURE.md) for the client and Express boundaries.
+The current React runtime does not initialize the API client or sync engine. Local reading and review continue to use browser storage. See the repository [architecture](../ARCHITECTURE.md) for the current route, database, sync contract, client and Express boundaries.
 
 ## Local setup
 

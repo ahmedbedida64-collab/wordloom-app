@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   formatAudioDuration,
   formatByteSize,
+  getCdnVoiceAssetBaseUrl,
   getAudioManifestStatus,
   getLocalVoiceAssetBaseUrl,
   isR2DevUrl,
@@ -13,7 +14,6 @@ import {
   validateBookAudioManifest,
   validateVocabAudioManifest,
 } from './voiceManifest';
-import { filterLocalEnglishVoices, scoreLocalVoice } from './localDeviceVoice';
 import { isDownloadedBookAudioForVoice, playCatalogVocabWord } from './offlineAudioStore';
 import {
   fetchAvailableBookAudioCatalog,
@@ -38,6 +38,17 @@ test('isR2DevUrl flags rate-limited r2.dev development URLs and allows custom do
 test('local audiobook asset roots follow the selected narrator voice', () => {
   assert.equal(getLocalVoiceAssetBaseUrl('af_heart'), '/voice-assets/clara');
   assert.equal(getLocalVoiceAssetBaseUrl('am_michael'), '/voice-assets/marcus');
+});
+
+test('one CDN root maps to separate Clara and Marcus catalog folders', () => {
+  assert.equal(
+    getCdnVoiceAssetBaseUrl('af_heart', 'https://audio.example/voice-assets/'),
+    'https://audio.example/voice-assets/clara'
+  );
+  assert.equal(
+    getCdnVoiceAssetBaseUrl('am_michael', 'https://audio.example/voice-assets'),
+    'https://audio.example/voice-assets/marcus'
+  );
 });
 
 test('downloaded book audio is only reused for its narrator voice', () => {
@@ -379,27 +390,4 @@ test('formatByteSize and formatAudioDuration format human-readable readouts', ()
   assert.equal(formatByteSize(3.1 * 1024 * 1024 * 1024), '3.10 GB');
   assert.equal(formatAudioDuration(65), '1:05');
   assert.equal(formatAudioDuration(3725), '1:02:05');
-});
-
-test('filterLocalEnglishVoices excludes remote cloud voices and non-English voices', () => {
-  const voices = [
-    { name: 'Google US English', lang: 'en-US', localService: false, default: true },
-    { name: 'Samantha', lang: 'en-US', localService: true, default: false },
-    { name: 'Daniel', lang: 'en-GB', localService: true, default: false },
-    { name: 'Amélie', lang: 'fr-FR', localService: true, default: false },
-  ];
-  const local = filterLocalEnglishVoices(voices);
-  assert.deepEqual(
-    local.map((v) => v.name),
-    ['Samantha', 'Daniel']
-  );
-  assert.equal(scoreLocalVoice(voices[0], { preferredGender: 'female' }), -1);
-  assert.ok(
-    scoreLocalVoice(voices[1], { preferredGender: 'female' }) >
-      scoreLocalVoice(voices[2], { preferredGender: 'female' })
-  );
-  assert.ok(
-    scoreLocalVoice(voices[2], { preferredGender: 'male' }) >
-      scoreLocalVoice(voices[1], { preferredGender: 'male' })
-  );
 });

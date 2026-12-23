@@ -1,21 +1,11 @@
 import {
-  getLocalDeviceVoiceStatus,
-  speakWithLocalDeviceVoice,
-  stopLocalDeviceVoice,
-  type LocalVoiceInfo,
-  type LocalVoiceStatus,
-} from './localDeviceVoice';
-import {
   downloadBookAudio,
   downloadVocabPack,
   getAudioStorageSummary,
   getCachedBookAudioBlob,
   getDownloadedBookMeta,
-  getDownloadedVocabMeta,
   isDownloadedBookAudioForVoice,
   listDownloadedBooks,
-  playOfflineVocabWord,
-  playCatalogVocabWord,
   preloadCatalogVocabIndex,
   removeBookAudio,
   removeVocabPack,
@@ -30,6 +20,7 @@ import {
   fetchVocabAudioManifest,
   formatAudioDuration,
   formatByteSize,
+  getCdnVoiceAssetBaseUrl,
   getAudioManifestStatus,
   getLocalVoiceAssetBaseUrl,
   resolveAudioAssetUrl,
@@ -40,13 +31,6 @@ import {
   type VocabAudioManifest,
 } from './voiceManifest';
 
-export interface SpeakOutcome {
-  played: boolean;
-  source: 'vocab-pack' | 'vocab-catalog' | 'device-local' | 'none';
-  voice?: LocalVoiceInfo;
-  error?: string;
-}
-
 export interface BookAudioSource {
   kind: 'offline' | 'stream' | 'unavailable';
   url: string;
@@ -56,15 +40,6 @@ export interface BookAudioSource {
   downloaded: DownloadedBookMeta | null;
   manifestVersion: string;
   reason: string;
-}
-
-export interface WordloomSpeakOptions {
-  signal?: AbortSignal;
-  rate?: number;
-  preferredGender?: 'female' | 'male';
-  voicePresetId?: AudioVoiceKey;
-  onEnd?: () => void;
-  onError?: (message: string) => void;
 }
 
 export interface AvailableBookAudioCatalog {
@@ -81,7 +56,6 @@ export interface AvailableVocabAudioCatalog {
 
 export function stopAllVoicePlayback(): void {
   stopOfflineVocabPlayback();
-  stopLocalDeviceVoice();
 }
 
 export async function fetchAvailableBookAudioCatalog(
@@ -97,14 +71,14 @@ export async function fetchAvailableBookAudioCatalog(
     return { manifest: localManifest, baseUrl: localBaseUrl, source: 'local' };
   }
 
-  const cdnStatus = getAudioManifestStatus(options.baseUrl);
-  if (!cdnStatus.configured) return null;
+  const cdnBaseUrl = getCdnVoiceAssetBaseUrl(voice, options.baseUrl);
+  if (!cdnBaseUrl) return null;
   const manifest = await fetchBookAudioManifest({
-    baseUrl: cdnStatus.baseUrl,
+    baseUrl: cdnBaseUrl,
     signal: options.signal,
   });
   return manifest?.voice === voice
-    ? { manifest, baseUrl: cdnStatus.baseUrl, source: 'cdn' }
+    ? { manifest, baseUrl: cdnBaseUrl, source: 'cdn' }
     : null;
 }
 
@@ -121,14 +95,14 @@ export async function fetchAvailableVocabAudioCatalog(
     return { manifest: localManifest, baseUrl: localBaseUrl, source: 'local' };
   }
 
-  const cdnStatus = getAudioManifestStatus(options.baseUrl);
-  if (!cdnStatus.configured) return null;
+  const cdnBaseUrl = getCdnVoiceAssetBaseUrl(voice, options.baseUrl);
+  if (!cdnBaseUrl) return null;
   const manifest = await fetchVocabAudioManifest({
-    baseUrl: cdnStatus.baseUrl,
+    baseUrl: cdnBaseUrl,
     signal: options.signal,
   });
   return manifest?.voice === voice
-    ? { manifest, baseUrl: cdnStatus.baseUrl, source: 'cdn' }
+    ? { manifest, baseUrl: cdnBaseUrl, source: 'cdn' }
     : null;
 }
 
@@ -145,59 +119,6 @@ export async function preloadVocabAudioCatalog(
   } catch {
     return false;
   }
-}
-
-export async function speakPhraseFromVocabCatalog(
-  text: string,
-  options: {
-    signal?: AbortSignal;
-    rate?: number;
-    voicePresetId?: AudioVoiceKey;
-    onEnd?: () => void;
-    onError?: (message: string) => void;
-  } = {}
-): Promise<{ played: boolean; error?: string }> {
-  const voice = options.voicePresetId ?? 'af_heart';
-  const words = String(text || '')
-    .match(/[A-Za-z]+(?:['’-][A-Za-z]+)*|[0-9]+(?:[.,][0-9]+)*/g)
-    ?.map((word) => word.replace(/[’]/g, "'"))
-    ?? [];
-  if (!words.length) return { played: false, error: 'There is no text to read.' };
-
-  const catalog = await fetchAvailableVocabAudioCatalog(voice, { signal: options.signal });
-  let playedWordCount = 0;
-  for (const word of words) {
-    if (options.signal?.aborted) return { played: false };
-    const offlineResult = await playOfflineVocabWord(word, {
-      signal: options.signal,
-      rate: options.rate,
-      expectedVoice: voice,
-    });
-    if (offlineResult.played) {
-      playedWordCount += 1;
-      continue;
-    }
-
-    if (catalog) {
-      const catalogResult = await playCatalogVocabWord(word, catalog.manifest, catalog.baseUrl, {
-        signal: options.signal,
-        rate: options.rate,
-      });
-      if (catalogResult.played) {
-        playedWordCount += 1;
-      }
-    }
-  }
-
-  if (options.signal?.aborted) return { played: false };
-  if (!playedWordCount) {
-    return {
-      played: false,
-      error: 'The selected narrator pack has no indexed vocabulary for this phrase.',
-    };
-  }
-  options.onEnd?.();
-  return { played: true };
 }
 
 export async function resolveBookAudioSource(
@@ -218,13 +139,14 @@ export async function resolveBookAudioSource(
       entry: null,
       downloaded: null,
       manifestVersion: '',
-      reason: 'Custom and imported books use your device’s local speech voice instead of pre-generated audio.',
+      reason:
+        'Custom and imported books do not have generated audiobook tracks. Use the word database reader for page audio.',
     };
   }
 
   // 1. Offline-downloaded copy ALWAYS takes priority (zero network fetch).
   const selectedVoice = options.voice ?? 'af_heart';
-  const cached = await getCachedBookAudioBlob(bookId);
+  const cached = await getCachedBookAudioBlob(bookId, selectedVoice);
   if (cached && isDownloadedBookAudioForVoice(cached.meta, selectedVoice)) {
     const objectUrl = URL.createObjectURL(cached.blob);
     return {
@@ -306,119 +228,6 @@ export async function resolveBookAudioSource(
   };
 }
 
-/**
- * Pronounces a single word:
- * 1. Use the selected narrator's installed offline pack.
- * 2. Stream the indexed word clip from its catalog if the pack is not installed.
- * 3. Use a local device voice only if generated audio is unavailable for that word.
- */
-export async function speakWord(
-  word: string,
-  options: WordloomSpeakOptions = {}
-): Promise<SpeakOutcome> {
-  const cleanWord = String(word || '').replace(/\s+/g, ' ').trim();
-  if (!cleanWord) {
-    return { played: false, source: 'none', error: 'No word selected to pronounce.' };
-  }
-
-  const expectedVoice =
-    options.voicePresetId ?? (options.preferredGender === 'male' ? 'am_michael' : 'af_heart');
-
-  // An installed pack is zero-network and remains the fastest path.
-  const packResult = await playOfflineVocabWord(cleanWord, {
-    signal: options.signal,
-    rate: options.rate,
-    expectedVoice,
-    onEnd: options.onEnd,
-    onError: undefined,
-  });
-  if (packResult.played) {
-    return { played: true, source: 'vocab-pack' };
-  }
-  if (options.signal?.aborted) {
-    return { played: false, source: 'none' };
-  }
-
-  const catalog = await fetchAvailableVocabAudioCatalog(expectedVoice, {
-    signal: options.signal,
-  });
-  if (options.signal?.aborted) {
-    return { played: false, source: 'none' };
-  }
-  if (catalog) {
-    const catalogResult = await playCatalogVocabWord(
-      cleanWord,
-      catalog.manifest,
-      catalog.baseUrl,
-      {
-        signal: options.signal,
-        rate: options.rate,
-        onEnd: options.onEnd,
-        onError: options.onError,
-      }
-    );
-    if (catalogResult.played) {
-      return { played: true, source: 'vocab-catalog' };
-    }
-    if (options.signal?.aborted) {
-      return { played: false, source: 'none' };
-    }
-    if (catalogResult.error) {
-      return { played: false, source: 'none', error: catalogResult.error };
-    }
-  }
-
-  // Only fall back to the device voice when generated audio is unavailable for this word.
-  const localResult = await speakWithLocalDeviceVoice(cleanWord, {
-    rate: options.rate ?? 0.88,
-    preferredGender: options.preferredGender,
-    signal: options.signal,
-    onEnd: options.onEnd,
-    onError: options.onError,
-  });
-  if (localResult.played) {
-    return { played: true, source: 'device-local', voice: localResult.voice };
-  }
-  return {
-    played: false,
-    source: 'none',
-    error:
-      localResult.error ||
-      packResult.error ||
-      'Download the offline vocabulary pack or install a local English voice on this device.',
-  };
-}
-
-/**
- * Speaks continuous text (custom/imported books and review sentences)
- * strictly using an installed local device voice (`localService === true`).
- * Never calls a remote TTS API or silently falls back to a cloud voice.
- */
-export async function speakText(
-  text: string,
-  options: WordloomSpeakOptions = {}
-): Promise<SpeakOutcome> {
-  const localResult = await speakWithLocalDeviceVoice(text, {
-    rate: options.rate ?? 0.92,
-    preferredGender: options.preferredGender,
-    signal: options.signal,
-    onEnd: options.onEnd,
-    onError: options.onError,
-  });
-  if (localResult.played) {
-    return { played: true, source: 'device-local', voice: localResult.voice };
-  }
-  return {
-    played: false,
-    source: 'none',
-    error: localResult.error,
-  };
-}
-
-export function isWordloomVoiceReady(): boolean {
-  return Boolean(getDownloadedVocabMeta()) || getAudioManifestStatus().configured;
-}
-
 export {
   downloadBookAudio,
   downloadVocabPack,
@@ -426,15 +235,13 @@ export {
   fetchVocabAudioManifest,
   formatAudioDuration,
   formatByteSize,
+  getCdnVoiceAssetBaseUrl,
   getAudioManifestStatus,
   getLocalVoiceAssetBaseUrl,
   resolveAudioAssetUrl,
   getAudioStorageSummary,
   getDownloadedBookMeta,
-  getDownloadedVocabMeta,
   isDownloadedBookAudioForVoice,
-  playCatalogVocabWord,
-  getLocalDeviceVoiceStatus,
   listDownloadedBooks,
   removeBookAudio,
   removeVocabPack,
@@ -446,7 +253,5 @@ export {
   type DownloadedBookMeta,
   type DownloadedVocabMeta,
   type DownloadProgress,
-  type LocalVoiceInfo,
-  type LocalVoiceStatus,
   type VocabAudioManifest,
 };

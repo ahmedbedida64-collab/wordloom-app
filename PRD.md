@@ -1,16 +1,16 @@
 # Wordloom Product Requirements
 
 ## 1. Product Vision
-Wordloom is a local-first reading and vocabulary workspace. It pairs a curated digital library and custom-book tools with vocabulary practice, narrator audio, and optional 3D environments.
+Wordloom is a local-first reading and vocabulary workspace. It pairs a curated digital library and custom-book tools with vocabulary practice and narrator audio.
 
 ---
 
 ## 2. Core Features & User Stories
 1. **Library and reader**: Browse the built-in catalog, track progress/favorites/history, and read built-in or custom books.
-2. **Dictionary and narration**: Look up a word, hear Clara or Marcus word audio where a catalog clip exists, and use local device speech for custom-book narration.
+2. **Dictionary and narration**: Look up a word and hear Clara or Marcus audio from the selected word voice database. Review phrases and custom-book pages use the same database word reader; there is no built-in browser speech fallback.
 3. **Vocabulary review**: Save words and practice with the available flashcard and review-game flows.
 4. **Custom books**: Import or create books that remain in browser storage.
-5. **Presentation**: Switch among the `white`, `black`, `brown`, `fern`, and `sky` moods and optionally use 3D surfaces.
+5. **Presentation**: Switch among the `white`, `black`, `brown`, `fern`, and `sky` moods. Decorative 3D background scenes are not part of the current product surface; review and game cards may retain localized depth styling.
 
 ---
 

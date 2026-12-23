@@ -45,19 +45,19 @@ import {
   formatByteSize,
   getAudioManifestStatus,
   getAudioStorageSummary,
-  getLocalDeviceVoiceStatus,
-  isWordloomVoiceReady,
-  preloadVocabAudioCatalog,
   removeBookAudio,
   removeVocabPack,
-  speakPhraseFromVocabCatalog,
-  speakText as speakWordloomText,
-  speakWord as speakWordloomWord,
   stopAllVoicePlayback,
   resolveAudioAssetUrl,
   type AvailableVocabAudioCatalog,
   type AudioVoiceKey,
 } from '../features/audio/wordloomVoiceReader';
+import {
+  isDatabaseWordVoiceReady,
+  preloadDatabaseWordVoice,
+  speakDatabasePhrase,
+  speakDatabaseWord,
+} from '../features/audio/databaseWordVoiceReader';
 
 export type ReviewStageId = 'flashcard-stage' | 'match-it-app' | 'ttw-stage';
 export type ControllerView =
@@ -539,10 +539,9 @@ export function bindReviewGamesController(params: {
     narratorPreviewAudio = null;
   };
 
-  type LocalSpeechOptions = {
+  type DatabaseVoiceOptions = {
     onEnd?: () => void;
     onError?: (message: string) => void;
-    onProgress?: (progress: { progress: number | null; file?: string; status?: string }) => void;
     rate?: number;
     voicePresetId?: 'af_heart' | 'am_michael';
     speakingEl?: HTMLElement;
@@ -553,7 +552,17 @@ export function bindReviewGamesController(params: {
     const voice = getSoundById(profileId).voicePresetId;
     const preparationId = ++narratorVocabPreparationId;
     preparedNarratorVocabVoice = null;
-    void preloadVocabAudioCatalog(voice)
+    void preloadDatabaseWordVoice(voice)
+      .then((ready) => {
+        if (
+          preparationId === narratorVocabPreparationId &&
+          voice === getSoundById(readerVoice).voicePresetId
+        ) {
+          preparedNarratorVocabVoice = ready ? voice : null;
+          if (!ready) setNarratorStatus('The selected word voice database is unavailable.', true);
+        }
+        return ready;
+      })
       .catch((error: unknown) => {
         if (preparationId === narratorVocabPreparationId) {
           setNarratorStatus(
@@ -562,26 +571,18 @@ export function bindReviewGamesController(params: {
           );
         }
         return false;
-      })
-      .finally(() => {
-        if (
-          preparationId === narratorVocabPreparationId &&
-          voice === getSoundById(readerVoice).voicePresetId
-        ) {
-          preparedNarratorVocabVoice = voice;
-        }
       });
   };
 
   const playWordloomSpeech = async (
     text: string,
     mode: 'word' | 'text',
-    options: LocalSpeechOptions = {}
+    options: DatabaseVoiceOptions = {}
   ): Promise<boolean> => {
     const profile = getSoundById(readerVoice);
     const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
     const playAsWord = mode === 'word' || (mode === 'text' && !/\s/.test(cleanText));
-    if (playAsWord && preparedNarratorVocabVoice !== profile.voicePresetId) {
+    if (preparedNarratorVocabVoice !== profile.voicePresetId) {
       if (options.speakingEl) {
         options.speakingEl.classList.remove(options.speakingClass || 'speaking');
         const message = 'Preparing the selected narrator. Tap Hear again in a moment.';
@@ -605,25 +606,17 @@ export function bindReviewGamesController(params: {
     try {
       const outcome =
         playAsWord
-          ? await speakWordloomWord(text, {
+          ? await speakDatabaseWord(text, {
               signal: controller.signal,
               rate,
               preferredGender: profile.gender,
               voicePresetId: profile.voicePresetId,
             })
-          : await speakPhraseFromVocabCatalog(text, {
+          : await speakDatabasePhrase(text, {
               signal: controller.signal,
               rate,
               voicePresetId: profile.voicePresetId,
-            }).then((phraseOutcome) =>
-              phraseOutcome.played
-                ? ({ played: true, source: 'vocab-pack' } as const)
-                : speakWordloomText(text, {
-                    signal: controller.signal,
-                    rate,
-                    preferredGender: profile.gender,
-                  })
-            );
+            });
       if (requestId !== narratorSpeechRequestId || controller.signal.aborted) return false;
 
       options.speakingEl?.classList.remove(speakingClass);
@@ -728,9 +721,10 @@ export function bindReviewGamesController(params: {
       prepareNarratorVocabulary(readerVoice);
       return playNarratorPreview();
     },
-    speak: (text: string, options?: LocalSpeechOptions) => playWordloomSpeech(text, 'text', options),
-    speakWord: (word: string, options?: LocalSpeechOptions) => playWordloomSpeech(word, 'word', options),
-    whenVoicesReady: async () => isWordloomVoiceReady(),
+    speak: (text: string, options?: DatabaseVoiceOptions) => playWordloomSpeech(text, 'text', options),
+    speakWord: (word: string, options?: DatabaseVoiceOptions) => playWordloomSpeech(word, 'word', options),
+    whenVoicesReady: async () =>
+      isDatabaseWordVoiceReady(getSoundById(readerVoice).voicePresetId),
   });
   const voiceWindow = win as Window & {
     SoundReader?: typeof soundReader;
@@ -742,7 +736,7 @@ export function bindReviewGamesController(params: {
   voiceWindow.speakWord = soundReader.speakWord;
 
   setNarratorStatus(
-    'Wordloom Voice uses pre-generated book & vocabulary audio (no API key or TTS service) and your device’s local voice for custom books.'
+    'Wordloom Voice uses the selected pre-generated book and word voice databases. No browser speech or remote TTS fallback is used.'
   );
 
   // Offline Audio & Storage panel inside #settings-sound-section
@@ -829,9 +823,8 @@ export function bindReviewGamesController(params: {
   const renderVoiceStoragePanel = async (vocabProgressText = '') => {
     const panel = ensureVoiceStoragePanel();
     if (!panel) return;
-    const [summary, localStatus, vocabCatalog, bookCatalog] = await Promise.all([
+    const [summary, vocabCatalog, bookCatalog] = await Promise.all([
       getAudioStorageSummary(),
-      getLocalDeviceVoiceStatus({ preferredGender: getSoundById(readerVoice).gender }),
       fetchAvailableVocabAudioCatalog(getSoundById(readerVoice).voicePresetId),
       fetchAvailableBookAudioCatalog(getSoundById(readerVoice).voicePresetId),
     ]);
@@ -861,12 +854,6 @@ export function bindReviewGamesController(params: {
           : manifestStatus.configured
             ? 'Vocabulary manifest not available yet.'
             : 'Pre-generated audio CDN not configured yet (set VITE_AUDIO_CDN_URL).';
-
-    const localDesc = !localStatus.supported
-      ? localStatus.unavailableReason
-      : localStatus.localEnglishVoices.length > 0
-        ? `${localStatus.localEnglishVoices.length} local English voice${localStatus.localEnglishVoices.length === 1 ? '' : 's'} installed (${localStatus.selectedVoice?.name ?? ''}).`
-        : localStatus.unavailableReason;
 
     const booksHtml =
       summary.books.length > 0
@@ -913,10 +900,6 @@ export function bindReviewGamesController(params: {
         ${booksHtml}
       </div>
       <div class="wv-muted">${escapeHtml(quotaLine)}. Browsers may remove cached files if device storage runs low.</div>
-      <div>
-        <div class="wv-title">Custom Book Device Voice</div>
-        <div class="wv-muted">${escapeHtml(localDesc)}</div>
-      </div>
     `;
   };
 
@@ -3184,8 +3167,6 @@ export function bindReviewGamesController(params: {
     bookLevel?: string;
     nativeOnly?: boolean;
   }) => {
-    const content = doc.querySelector('#dictionary-content');
-    const modal = doc.querySelector('#dictionary-modal') as HTMLElement | null;
     const key = wordKey(opts.key);
     if (!key) return;
 
@@ -3201,18 +3182,7 @@ export function bindReviewGamesController(params: {
     readingMetrics.lookups = (readingMetrics.lookups || 0) + 1;
     safeWriteJson(STORAGE_KEYS.READING_METRICS, readingMetrics);
 
-    if (content && modal && !opts.nativeOnly) {
-      renderDictionaryModalContent(key, activeWordSurface, content);
-      modal.removeAttribute('hidden');
-      modal.hidden = false;
-      modal.classList.remove('hidden');
-      modal.setAttribute('aria-hidden', 'false');
-      (modal.querySelector('[data-close-modal]') as HTMLElement | null)?.focus();
-    }
     emitDictionarySnapshot();
-    if (content) {
-      fetchRemoteDefinitionAndTranslation(key, content, activeWordContext);
-    }
   };
 
   const closeDictionaryModal = () => {

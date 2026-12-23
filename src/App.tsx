@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { ReaderView } from './components/ReaderView';
+import { DictionaryPopup } from './components/DictionaryPopup';
 import { getSharedUserDataRepository } from './storage/localUserDataRepository';
 import {
   type BookChapterData,
@@ -30,7 +31,6 @@ import {
 
 type HostView = 'library-view' | 'vocabulary-view' | 'custom-book-view' | 'settings-view';
 type ActiveView = HostView | 'reading-view' | 'game-view';
-type GraphicsMode = 'on' | 'off';
 
 function escapeHtml(value: string): string {
   return value
@@ -471,13 +471,6 @@ function renderShelfSectionHtml(title: string, books: readonly PreviewBook[]): s
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('library-view');
   const [mood, setMood] = useState<WordloomMood>('white');
-  const [graphicsMode, setGraphicsMode] = useState<GraphicsMode>(() => {
-    try {
-      return getSharedUserDataRepository().getSettings().graphicsMode;
-    } catch {
-      return 'on';
-    }
-  });
   const [frameReady, setFrameReady] = useState(false);
   const [readerState, setReaderState] = useState<{
     book: PreviewBook;
@@ -502,18 +495,8 @@ export default function App() {
   const reviewControllerRef = useRef<ReviewGamesControllerHandle | null>(null);
   const unsubControllerRef = useRef<Array<() => void>>([]);
 
-  const updateGraphicsMode = useCallback((nextMode: GraphicsMode) => {
-    setGraphicsMode(nextMode);
-    try {
-      window.localStorage.setItem('wordloom-graphics', nextMode);
-      getSharedUserDataRepository().saveSettings({ graphicsMode: nextMode });
-    } catch {
-      // storage unavailable
-    }
-  }, []);
-
   const syncIframeState = useCallback(
-    (targetView: ActiveView, targetMood: WordloomMood, targetGraphics: GraphicsMode) => {
+    (targetView: ActiveView, targetMood: WordloomMood) => {
       const iframe = iframeRef.current;
       if (!iframe) return;
       const doc = iframe.contentDocument;
@@ -545,7 +528,6 @@ export default function App() {
     );
     doc.body.classList.add(`mood-${targetMood}`);
     doc.body.dataset.mood = targetMood;
-    doc.body.dataset.graphics = targetGraphics;
 
     (['library-view', 'vocabulary-view', 'settings-view', 'custom-book-view'] as const).forEach(
       (id) => {
@@ -584,13 +566,6 @@ export default function App() {
     doc.querySelectorAll('.mood-chip-btn').forEach((btn) => {
       const onclickAttr = btn.getAttribute('onclick') || '';
       const isMatch = onclickAttr.includes(`'${targetMood}'`);
-      btn.classList.toggle('active', isMatch);
-      btn.setAttribute('aria-pressed', String(isMatch));
-    });
-
-    doc.querySelectorAll('.graphics-chip-btn').forEach((btn) => {
-      const modeAttr = (btn as HTMLElement).dataset.graphicsMode;
-      const isMatch = modeAttr === targetGraphics;
       btn.classList.toggle('active', isMatch);
       btn.setAttribute('aria-pressed', String(isMatch));
     });
@@ -713,7 +688,6 @@ export default function App() {
 
     const win = iframe.contentWindow as (Window & {
       applyColorMood?: (m: string) => void;
-      applyGraphicsMode?: (mode: string) => void;
       showToast?: (msg: string) => void;
       showView?: (v: string) => void;
     }) | null;
@@ -724,11 +698,6 @@ export default function App() {
           if (MOODS.includes(m as WordloomMood)) {
             setMood(m as WordloomMood);
           }
-        };
-      }
-      if (typeof win.applyGraphicsMode !== 'function') {
-        win.applyGraphicsMode = (mode: string) => {
-          updateGraphicsMode(mode === 'off' ? 'off' : 'on');
         };
       }
       if (typeof win.showToast !== 'function') {
@@ -1095,6 +1064,9 @@ export default function App() {
         showToast: (msg) => win.showToast?.(msg),
       });
       reviewControllerRef.current = ctrl;
+      (win as Window & {
+        wordloomOpenDictionary?: ReviewGamesControllerHandle['openDictionaryWord'];
+      }).wordloomOpenDictionary = ctrl.openDictionaryWord;
       for (const unsub of unsubControllerRef.current) unsub();
       unsubControllerRef.current = [
         ctrl.subscribeDictionary((snapshot) => setDictionarySnapshot(snapshot)),
@@ -1113,20 +1085,6 @@ export default function App() {
         if (nextMood && MOODS.includes(nextMood)) {
           setMood(nextMood);
         }
-      });
-    });
-
-    // Settings 3D Motion Graphics choices inside #settings-view
-    doc.querySelectorAll('.graphics-chip-btn').forEach((btn) => {
-      const htmlBtn = btn as HTMLElement;
-      if (htmlBtn.dataset.previewBound === '1') return;
-      htmlBtn.dataset.previewBound = '1';
-      htmlBtn.addEventListener('click', () => {
-        const nextMode: GraphicsMode = htmlBtn.dataset.graphicsMode === 'off' ? 'off' : 'on';
-        updateGraphicsMode(nextMode);
-        win?.showToast?.(
-          nextMode === 'on' ? '3D motion graphics: On' : '3D motion graphics: Off'
-        );
       });
     });
 
@@ -1524,8 +1482,8 @@ export default function App() {
     }
 
     setFrameReady(true);
-    syncIframeState(activeView, mood, graphicsMode);
-  }, [activeView, graphicsMode, mood, openPreviewReader, syncIframeState, updateGraphicsMode]);
+    syncIframeState(activeView, mood);
+  }, [activeView, mood, openPreviewReader, syncIframeState]);
 
   useEffect(() => {
     const doc = iframeRef.current?.contentDocument;
@@ -1536,93 +1494,12 @@ export default function App() {
 
   useEffect(() => {
     if (!frameReady) return;
-    syncIframeState(activeView, mood, graphicsMode);
-  }, [activeView, frameReady, graphicsMode, mood, syncIframeState]);
+    syncIframeState(activeView, mood);
+  }, [activeView, frameReady, mood, syncIframeState]);
 
   useEffect(() => {
     if (activeView !== 'reading-view') readerRequestRef.current += 1;
   }, [activeView]);
-
-  useEffect(() => {
-    if (!frameReady) return;
-    const doc = iframeRef.current?.contentDocument;
-    if (!doc) return;
-
-    const viewIds = ['library-view', 'vocabulary-view', 'settings-view', 'custom-book-view'] as const;
-    const setParallax = (px: number, py: number) => {
-      const pxVal = px.toFixed(3);
-      const pyVal = py.toFixed(3);
-      viewIds.forEach((id) => {
-        const el = doc.getElementById(id) as HTMLElement | null;
-        if (!el) return;
-        el.style.setProperty('--px', pxVal);
-        el.style.setProperty('--py', pyVal);
-      });
-    };
-
-    const reducedMotion =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (graphicsMode === 'off' || reducedMotion) {
-      setParallax(0, 0);
-      return;
-    }
-
-    let rafId = 0;
-    let targetX = 0;
-    let targetY = 0;
-    let currentX = 0;
-    let currentY = 0;
-
-    const tick = () => {
-      rafId = 0;
-      const dx = targetX - currentX;
-      const dy = targetY - currentY;
-      currentX += dx * 0.1;
-      currentY += dy * 0.1;
-
-      if (Math.abs(dx) < 0.002 && Math.abs(dy) < 0.002) {
-        currentX = targetX;
-        currentY = targetY;
-        setParallax(currentX, currentY);
-        return;
-      }
-
-      setParallax(currentX, currentY);
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    const schedule = () => {
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(tick);
-      }
-    };
-
-    const handlePointerMove = (event: PointerEvent) => {
-      const win = iframeRef.current?.contentWindow;
-      const w = win?.innerWidth || 1;
-      const h = win?.innerHeight || 1;
-      targetX = Math.max(-1, Math.min(1, (event.clientX / w - 0.5) * 2));
-      targetY = Math.max(-1, Math.min(1, (event.clientY / h - 0.5) * 2));
-      schedule();
-    };
-
-    const handlePointerLeave = () => {
-      targetX = 0;
-      targetY = 0;
-      schedule();
-    };
-
-    doc.addEventListener('pointermove', handlePointerMove, { passive: true });
-    doc.addEventListener('pointerleave', handlePointerLeave);
-    return () => {
-      readerRequestRef.current += 1;
-      doc.removeEventListener('pointermove', handlePointerMove);
-      doc.removeEventListener('pointerleave', handlePointerLeave);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [frameReady, graphicsMode]);
 
   useEffect(() => {
     return () => {
@@ -1651,7 +1528,6 @@ export default function App() {
           pageIndex={readerState.pageIndex}
           loading={readerState.loading}
           mood={mood}
-          dictionarySnapshot={dictionarySnapshot}
           onBackToLibrary={() => {
             reviewControllerRef.current?.closeDictionaryModal();
             setActiveView('library-view');
@@ -1663,22 +1539,23 @@ export default function App() {
           onTapWord={(opts) => {
             reviewControllerRef.current?.openDictionaryWord({
               ...opts,
-              nativeOnly: true,
             });
-          }}
-          onCloseDictionary={() => {
-            reviewControllerRef.current?.closeDictionaryModal();
-          }}
-          onSaveWord={(key, sentence, surface) => {
-            reviewControllerRef.current?.saveDictionaryWord(key, sentence, surface);
-            const win = iframeRef.current?.contentWindow as
-              | (Window & { showToast?: (msg: string) => void })
-              | null
-              | undefined;
-            win?.showToast?.(`Added "${key}" to Review`);
           }}
         />
       )}
+
+      <DictionaryPopup
+        snapshot={dictionarySnapshot}
+        onClose={() => reviewControllerRef.current?.closeDictionaryModal()}
+        onSaveWord={(key, sentence, surface) => {
+          reviewControllerRef.current?.saveDictionaryWord(key, sentence, surface);
+          const win = iframeRef.current?.contentWindow as
+            | (Window & { showToast?: (msg: string) => void })
+            | null
+            | undefined;
+          win?.showToast?.(`Added "${key}" to Review`);
+        }}
+      />
 
       {activeView !== 'reading-view' && (
         <div className="fixed z-50 flex items-center gap-1.5 sm:gap-2 max-w-[calc(100vw-16px)] md:top-auto md:right-auto md:bottom-4 md:left-4 top-2 right-2.5">

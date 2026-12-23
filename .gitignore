@@ -8,5 +8,5 @@ coverage/
 !.env.example
 tools/voice-generator/output/
 tools/voice-generator/dist-audio/
-voice-assets/
+voice-assets
 

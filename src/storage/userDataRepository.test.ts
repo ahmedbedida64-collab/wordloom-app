@@ -32,7 +32,6 @@ test('migrates legacy v1 localStorage keys into versioned v2 schema', () => {
     [LEGACY_V1_KEYS.LANGUAGE]: 'fr',
     [LEGACY_V1_KEYS.LEVEL]: 'B2',
     [LEGACY_V1_KEYS.VOICE]: 'marcus-male-human',
-    [LEGACY_V1_KEYS.GRAPHICS]: 'off',
     [LEGACY_V1_KEYS.BOOK_STATE]: JSON.stringify({
       'book-alpha': { progress: 42, lastPage: 7, isFavorite: true, inHistory: true },
     }),
@@ -66,7 +65,6 @@ test('migrates legacy v1 localStorage keys into versioned v2 schema', () => {
   assert.equal(settings.motherLanguage, 'fr');
   assert.equal(settings.learnerLevel, 'B2');
   assert.equal(settings.readerVoice, 'marcus-male-human');
-  assert.equal(settings.graphicsMode, 'off');
 
   const book = repo.getBookProgress('book-alpha');
   assert.ok(book);
@@ -122,7 +120,6 @@ test('conflict resolution merges settings, progress, vocabulary, and metrics det
     learnerLevel: 'A1',
     readerVoice: 'clara-female-human',
     readerEmotion: 'tender',
-    graphicsMode: 'on' as const,
     updatedAt: '2026-12-19T10:00:00.000Z',
   };
   const newerSettings = {
@@ -281,11 +278,11 @@ test('batch sync helpers skip unchanged records and preserve updatedAt timestamp
 test('importSnapshot sanitizes out-of-bounds fields and handles prototype-named keys safely', () => {
   const repo = new LocalUserDataRepository(createMemoryStorage());
   const raw = JSON.parse(
-    '{"schemaVersion":2,"settings":{"graphicsMode":"invalid"},"bookProgress":{"__proto__":{"progress":250,"lastPage":-5,"isFavorite":true},"ok":{"progress":42,"lastPage":8}},"metrics":{"words":-10,"minutes":12}}'
+    '{"schemaVersion":2,"settings":{},"bookProgress":{"__proto__":{"progress":250,"lastPage":-5,"isFavorite":true},"ok":{"progress":42,"lastPage":8}},"metrics":{"words":-10,"minutes":12}}'
   );
 
   repo.importSnapshot(raw, 'replace');
-  assert.equal(repo.getSettings().graphicsMode, 'on');
+  assert.equal(repo.getSettings().readerVoice, 'clara-female-human');
   const books = repo.getAllBookProgress();
   assert.equal(Object.getPrototypeOf(books), null);
   assert.equal(books['__proto__'].progress, 100);

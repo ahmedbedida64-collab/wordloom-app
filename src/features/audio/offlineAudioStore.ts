@@ -103,14 +103,25 @@ function removeStorage(key: string): void {
 
 export function listDownloadedBooks(): DownloadedBookMeta[] {
   const map = readJsonStorage<Record<string, DownloadedBookMeta>>(BOOKS_META_KEY, {});
-  return Object.values(map)
-    .filter((item) => item && typeof item.id === 'string' && typeof item.url === 'string')
-    .sort((a, b) => (b.downloadedAt || 0) - (a.downloadedAt || 0));
+  const unique = new Map<string, DownloadedBookMeta>();
+  for (const item of Object.values(map)) {
+    if (!item || typeof item.id !== 'string' || typeof item.url !== 'string') continue;
+    const voice = item.voice || 'af_heart';
+    const metaKey = `${item.id}::${voice}`;
+    const previous = unique.get(metaKey);
+    if (!previous || (item.downloadedAt || 0) > (previous.downloadedAt || 0)) {
+      unique.set(metaKey, item);
+    }
+  }
+  return [...unique.values()].sort((a, b) => (b.downloadedAt || 0) - (a.downloadedAt || 0));
 }
 
-export function getDownloadedBookMeta(bookId: string): DownloadedBookMeta | null {
+export function getDownloadedBookMeta(bookId: string, voice?: AudioVoiceKey): DownloadedBookMeta | null {
   const map = readJsonStorage<Record<string, DownloadedBookMeta>>(BOOKS_META_KEY, {});
-  return Object.hasOwn(map, bookId) ? map[bookId] : null;
+  const matches = Object.values(map).filter(
+    (item) => item?.id === bookId && (!voice || (item.voice || 'af_heart') === voice)
+  );
+  return matches.sort((a, b) => (b.downloadedAt || 0) - (a.downloadedAt || 0))[0] || null;
 }
 
 export function getDownloadedVocabMeta(): DownloadedVocabMeta | null {
@@ -233,8 +244,10 @@ export async function downloadBookAudio(
   };
 
   const current = readJsonStorage<Record<string, DownloadedBookMeta>>(BOOKS_META_KEY, {});
-  const previous = current[entry.id];
-  current[entry.id] = meta;
+  const voice = entry.voice || 'af_heart';
+  const metaKey = `${entry.id}::${voice}`;
+  const previous = getDownloadedBookMeta(entry.id, voice);
+  current[metaKey] = meta;
   if (!writeJsonStorage(BOOKS_META_KEY, current)) {
     await cache.delete(url);
     throw new Error('Device storage is full or unavailable. Could not save download metadata.');
@@ -246,8 +259,11 @@ export async function downloadBookAudio(
   return meta;
 }
 
-export async function getCachedBookAudioBlob(bookId: string): Promise<{ blob: Blob; meta: DownloadedBookMeta } | null> {
-  const meta = getDownloadedBookMeta(bookId);
+export async function getCachedBookAudioBlob(
+  bookId: string,
+  voice?: AudioVoiceKey
+): Promise<{ blob: Blob; meta: DownloadedBookMeta } | null> {
+  const meta = getDownloadedBookMeta(bookId, voice);
   if (!meta || !isCacheApiAvailable()) return null;
 
   try {
@@ -255,7 +271,7 @@ export async function getCachedBookAudioBlob(bookId: string): Promise<{ blob: Bl
     const match = await cache.match(meta.url);
     if (!match) {
       // Browser evicted the cached entry; clean stale metadata honestly.
-      await removeBookAudio(bookId);
+      await removeBookAudio(bookId, meta.voice as AudioVoiceKey);
       return null;
     }
     const blob = await match.blob();
@@ -265,23 +281,22 @@ export async function getCachedBookAudioBlob(bookId: string): Promise<{ blob: Bl
   }
 }
 
-export async function removeBookAudio(bookId: string): Promise<boolean> {
+export async function removeBookAudio(bookId: string, voice?: AudioVoiceKey): Promise<boolean> {
   const current = readJsonStorage<Record<string, DownloadedBookMeta>>(BOOKS_META_KEY, {});
-  const meta = Object.hasOwn(current, bookId) ? current[bookId] : null;
-  if (meta && isCacheApiAvailable()) {
+  const matches = Object.entries(current).filter(
+    ([, meta]) => meta?.id === bookId && (!voice || (meta.voice || 'af_heart') === voice)
+  );
+  if (!matches.length) return false;
+  if (isCacheApiAvailable()) {
     try {
       const cache = await window.caches.open(AUDIO_CACHE_NAME);
-      await cache.delete(meta.url);
+      for (const [, meta] of matches) await cache.delete(meta.url);
     } catch {
       // continue clearing metadata
     }
   }
-  if (meta) {
-    delete current[bookId];
-    writeJsonStorage(BOOKS_META_KEY, current);
-    return true;
-  }
-  return false;
+  for (const [key] of matches) delete current[key];
+  return writeJsonStorage(BOOKS_META_KEY, current);
 }
 
 export async function downloadVocabPack(
