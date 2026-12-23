@@ -57,9 +57,11 @@ There are two different audio systems.
 ### Popup and page words
 
 - The popup plays the selected word by itself.
-- It checks the selected narrator's offline word pack, then the matching word catalog.
+- Clara and Marcus word catalogs ship inside the app under `public/voice-assets/` and are included in the initial app download.
+- Popup playback, review phrases, and custom/imported page reading use only those local app files. They do not request word audio from R2 or another CDN.
 - Review phrases and custom/imported page reading use the same word database one word at a time.
 - A missing word is reported. No browser speech or device speech is used.
+- Each narrator catalog contains 58,294 words. Together the bundled word audio is about 842 MB (803 MiB).
 - The translation comes from the bundled local lexicon and saved local vocabulary translations. The audio files contain pronunciation only.
 
 ## Data ownership
@@ -71,14 +73,14 @@ There are two different audio systems.
 | Settings, progress, vocabulary, SRS data, metrics, queue, and cursor | `LocalUserDataRepository` in browser local storage under the `wordloom-v2-*` keys. |
 | Downloaded audio | Cache Storage `wordloom-voice-audio-v1`, with browser metadata keyed by book and narrator. |
 | Built-in catalog and covers | Static files under `public/assets/aistudio/`. |
-| Word audio | `voice-assets/{clara|marcus}/vocab/` and its manifests for the release package. |
+| Popup word audio | `public/voice-assets/{clara|marcus}/vocab/` and its manifests, bundled with the app. |
 | Audiobook audio | R2 or another static object host under `/{clara|marcus}/books/`. |
 
 Keep MP3 files and book text out of relational rows. Keep R2 credentials and private generation material out of the client and repository.
 
 ## Audio asset layout
 
-The app expects one shared CDN root:
+Only audiobooks use the CDN root:
 
 ```text
 VITE_AUDIO_CDN_URL=https://audio.example.com
@@ -89,7 +91,7 @@ https://audio.example.com/marcus/books-manifest.json
 https://audio.example.com/marcus/books/<voice>/<book>.mp3
 ```
 
-The same narrator folders contain `vocab-manifest.json` and `vocab/` when word audio is shipped or hosted.
+The narrator folders in the app bundle contain `vocab-manifest.json` and `vocab/`. Keep them in Git so a fresh clone and its built app include popup word audio. R2 is used for `books-manifest.json` and `books/` only.
 
 The current development R2 root is configured locally in ignored `.env.local`. Do not commit that file or any R2 credentials.
 

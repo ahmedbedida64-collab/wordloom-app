@@ -51,7 +51,7 @@ export interface AvailableBookAudioCatalog {
 export interface AvailableVocabAudioCatalog {
   manifest: VocabAudioManifest;
   baseUrl: string;
-  source: 'local' | 'cdn';
+  source: 'local';
 }
 
 export function stopAllVoicePlayback(): void {
@@ -84,7 +84,7 @@ export async function fetchAvailableBookAudioCatalog(
 
 export async function fetchAvailableVocabAudioCatalog(
   voice: AudioVoiceKey,
-  options: { baseUrl?: string; signal?: AbortSignal } = {}
+  options: { signal?: AbortSignal } = {}
 ): Promise<AvailableVocabAudioCatalog | null> {
   const localBaseUrl = getLocalVoiceAssetBaseUrl(voice);
   const localManifest = await fetchVocabAudioManifest({
@@ -94,16 +94,7 @@ export async function fetchAvailableVocabAudioCatalog(
   if (localManifest?.voice === voice) {
     return { manifest: localManifest, baseUrl: localBaseUrl, source: 'local' };
   }
-
-  const cdnBaseUrl = getCdnVoiceAssetBaseUrl(voice, options.baseUrl);
-  if (!cdnBaseUrl) return null;
-  const manifest = await fetchVocabAudioManifest({
-    baseUrl: cdnBaseUrl,
-    signal: options.signal,
-  });
-  return manifest?.voice === voice
-    ? { manifest, baseUrl: cdnBaseUrl, source: 'cdn' }
-    : null;
+  return null;
 }
 
 export async function preloadVocabAudioCatalog(
@@ -169,7 +160,7 @@ export async function resolveBookAudioSource(
     };
   }
 
-  // 2. Prefer the downloaded local catalog, then use the configured CDN if needed.
+  // 2. Load the audiobook catalog locally first, then from the audiobook CDN.
   const catalog = await fetchAvailableBookAudioCatalog(selectedVoice, {
     baseUrl: options.baseUrl,
     signal: options.signal,

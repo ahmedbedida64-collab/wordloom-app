@@ -39,7 +39,6 @@ import {
 import { getSharedUserDataRepository } from '../storage/localUserDataRepository';
 import { resolveTranslationEndpoint } from '../api/wordloomApi';
 import {
-  downloadVocabPack,
   fetchAvailableBookAudioCatalog,
   fetchAvailableVocabAudioCatalog,
   formatByteSize,
@@ -49,7 +48,6 @@ import {
   removeVocabPack,
   stopAllVoicePlayback,
   resolveAudioAssetUrl,
-  type AvailableVocabAudioCatalog,
   type AudioVoiceKey,
 } from '../features/audio/wordloomVoiceReader';
 import {
@@ -740,10 +738,6 @@ export function bindReviewGamesController(params: {
   );
 
   // Offline Audio & Storage panel inside #settings-sound-section
-  let vocabDownloadController: AbortController | null = null;
-  let cachedVocabCatalogRef: AvailableVocabAudioCatalog | null = null;
-  let cachedVocabBaseUrl = '';
-
   const ensureVoiceStoragePanel = (): HTMLElement | null => {
     const soundSection = doc.querySelector('#settings-sound-section') as HTMLElement | null;
     if (!soundSection) return null;
@@ -820,40 +814,32 @@ export function bindReviewGamesController(params: {
     return panel;
   };
 
-  const renderVoiceStoragePanel = async (vocabProgressText = '') => {
+  const renderVoiceStoragePanel = async () => {
     const panel = ensureVoiceStoragePanel();
     if (!panel) return;
-    const [summary, vocabCatalog, bookCatalog] = await Promise.all([
+    const [summary, claraCatalog, marcusCatalog, bookCatalog] = await Promise.all([
       getAudioStorageSummary(),
-      fetchAvailableVocabAudioCatalog(getSoundById(readerVoice).voicePresetId),
+      fetchAvailableVocabAudioCatalog('af_heart'),
+      fetchAvailableVocabAudioCatalog('am_michael'),
       fetchAvailableBookAudioCatalog(getSoundById(readerVoice).voicePresetId),
     ]);
-    cachedVocabCatalogRef = vocabCatalog;
-    cachedVocabBaseUrl = vocabCatalog?.baseUrl ?? '';
     const manifestStatus = getAudioManifestStatus();
 
-    const selectedAudioVoice = getSoundById(readerVoice).voicePresetId;
-    const vocabInstalled =
-      summary.vocab?.voice === selectedAudioVoice ? summary.vocab : null;
-    const vocabActionHtml = vocabInstalled
-      ? `<button type="button" class="wv-btn" data-wv-action="remove-vocab">Remove pack</button>`
-      : vocabDownloadController
-        ? `<button type="button" class="wv-btn" data-wv-action="cancel-vocab">Cancel</button>`
-        : vocabCatalog
-          ? `<button type="button" class="wv-btn" data-wv-action="download-vocab">${summary.vocab ? 'Switch' : 'Download'} (${escapeHtml(formatByteSize(vocabCatalog.manifest.totalBytes + (vocabCatalog.manifest.indexBytes ?? 0)))})</button>`
-          : summary.vocab
-            ? `<button type="button" class="wv-btn" data-wv-action="remove-vocab">Remove pack</button>`
-            : `<button type="button" class="wv-btn" disabled>Not published</button>`;
-
-    const vocabDesc = vocabInstalled
-      ? `Installed offline · ${escapeHtml(formatByteSize(vocabInstalled.totalBytes))} (${vocabInstalled.wordCount.toLocaleString()} words, ${escapeHtml(vocabInstalled.voiceLabel)})`
-      : vocabProgressText
-        ? escapeHtml(vocabProgressText)
-        : vocabCatalog
-          ? `${summary.vocab ? `Installed offline for ${escapeHtml(summary.vocab.voiceLabel)} · ` : 'One-time download · '}${escapeHtml(formatByteSize(vocabCatalog.manifest.totalBytes + (vocabCatalog.manifest.indexBytes ?? 0)))} (${vocabCatalog.manifest.wordCount.toLocaleString()} words, ${escapeHtml(vocabCatalog.source === 'local' ? 'local catalog' : 'streaming catalog')})`
-          : manifestStatus.configured
-            ? 'Vocabulary manifest not available yet.'
-            : 'Pre-generated audio CDN not configured yet (set VITE_AUDIO_CDN_URL).';
+    const bundledCatalogsReady = Boolean(claraCatalog && marcusCatalog);
+    const bundledWordCount = Math.min(
+      claraCatalog?.manifest.wordCount ?? 0,
+      marcusCatalog?.manifest.wordCount ?? 0
+    );
+    const bundledAudioBytes = [claraCatalog, marcusCatalog].reduce(
+      (total, catalog) => total + (catalog?.manifest.totalBytes ?? 0) + (catalog?.manifest.indexBytes ?? 0),
+      0
+    );
+    const wordDatabaseDesc = bundledCatalogsReady
+      ? `Clara and Marcus are included with the app and available offline · ${bundledWordCount.toLocaleString()} words each · ${escapeHtml(formatByteSize(bundledAudioBytes))} total.`
+      : 'The bundled Clara and Marcus word databases are incomplete. Reinstall the complete app package.';
+    const cachedVocabDesc = summary.vocab
+      ? `<div class="wv-muted">An older browser-cached word pack is also stored (${escapeHtml(formatByteSize(summary.vocab.totalBytes))}). <button type="button" class="wv-btn" data-wv-action="remove-cached-vocab">Clear cached copy</button></div>`
+      : '';
 
     const booksHtml =
       summary.books.length > 0
@@ -873,27 +859,17 @@ export function bindReviewGamesController(params: {
       ? `${Object.keys(bookCatalog.manifest.books).length} audiobooks available · ${bookCatalog.source === 'local' ? 'local library' : 'streaming catalog'} · ${escapeHtml(bookCatalog.manifest.voiceLabel)} · ${escapeHtml(formatByteSize(bookCatalog.manifest.totalBytes ?? 0))}`
       : manifestStatus.configured
         ? 'Book audio catalog is not available right now.'
-        : 'No local audiobook catalog found. Add the downloaded voice-assets collection to enable audiobook playback.';
+      : 'Audiobook catalog is not available right now. Check the audiobook host.';
 
     panel.innerHTML = `
-      <div class="wv-row">
-        <div>
-          <div class="wv-title">Offline Vocabulary Pack</div>
-          <div class="wv-muted">${vocabDesc}</div>
-        </div>
-        ${vocabActionHtml}
+      <div>
+        <div class="wv-title">Popup Word Database</div>
+        <div class="wv-muted">${wordDatabaseDesc}</div>
+        ${cachedVocabDesc}
       </div>
       <div>
         <div class="wv-title">Audiobook Catalog</div>
         <div class="wv-muted">${bookCatalogDesc}</div>
-      </div>
-      <div>
-        <div class="wv-title">Vocabulary Audio Catalog</div>
-        <div class="wv-muted">${vocabCatalog
-          ? `${vocabCatalog.manifest.wordCount.toLocaleString()} words · ${vocabCatalog.source === 'local' ? 'local catalog' : 'streaming catalog'} · ${escapeHtml(vocabCatalog.manifest.voiceLabel)}`
-          : manifestStatus.configured
-            ? 'Vocabulary audio catalog is not available right now.'
-            : 'No vocabulary audio catalog is available for this narrator.'}</div>
       </div>
       <div>
         <div class="wv-title" style="margin-bottom:4px;">Downloaded Books (${summary.books.length})</div>
@@ -3344,38 +3320,9 @@ export function bindReviewGamesController(params: {
     const wvActionBtn = target.closest('[data-wv-action]') as HTMLButtonElement | null;
     if (wvActionBtn) {
       const action = wvActionBtn.dataset.wvAction;
-      if (action === 'download-vocab' && cachedVocabCatalogRef && !vocabDownloadController) {
-        const controller = new AbortController();
-        vocabDownloadController = controller;
-        void renderVoiceStoragePanel('Starting vocabulary pack download…');
-        void downloadVocabPack(cachedVocabCatalogRef.manifest, {
-          baseUrl: cachedVocabBaseUrl,
-          signal: controller.signal,
-          onProgress: (p) => {
-            if (vocabDownloadController !== controller) return;
-            const pct = typeof p.percent === 'number' ? `${p.percent}%` : '';
-            void renderVoiceStoragePanel(`Downloading… ${pct} (${formatByteSize(p.loadedBytes)})`);
-          },
-        })
-          .then((meta) => {
-            setNarratorStatus(`Vocabulary pack installed offline (${formatByteSize(meta.totalBytes)}).`);
-          })
-          .catch((error) => {
-            if (!controller.signal.aborted) {
-              setNarratorStatus(error instanceof Error ? error.message : 'Vocabulary download failed.', true);
-            }
-          })
-          .finally(() => {
-            if (vocabDownloadController === controller) vocabDownloadController = null;
-            void renderVoiceStoragePanel();
-          });
-      } else if (action === 'cancel-vocab') {
-        vocabDownloadController?.abort();
-        vocabDownloadController = null;
-        void renderVoiceStoragePanel('Download cancelled.');
-      } else if (action === 'remove-vocab') {
+      if (action === 'remove-cached-vocab') {
         void removeVocabPack().then(() => {
-          setNarratorStatus('Removed offline vocabulary pack from this device.');
+          setNarratorStatus('Cleared the older browser-cached word pack. The word database included with the app is still available.');
           void renderVoiceStoragePanel();
         });
       }

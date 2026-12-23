@@ -195,6 +195,22 @@ test('local book and vocabulary catalogs resolve from the selected narrator data
   }
 });
 
+test('word catalog lookup never falls back to the audiobook CDN', async (t) => {
+  clearAudioManifestCaches();
+  const requestedUrls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+    requestedUrls.push(String(input));
+    return new Response('', { status: 404 });
+  });
+
+  try {
+    assert.equal(await fetchAvailableVocabAudioCatalog('af_heart'), null);
+    assert.deepEqual(requestedUrls, ['/voice-assets/clara/vocab-manifest.json']);
+  } finally {
+    clearAudioManifestCaches();
+  }
+});
+
 test('preloading a narrator vocabulary catalog fetches its index before playback', async (t) => {
   clearAudioManifestCaches();
   const requestedUrls: string[] = [];

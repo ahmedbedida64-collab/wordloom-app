@@ -23,7 +23,7 @@ npm test
 
 - Reading, review, settings, progress, and custom books work in browser storage.
 - The reader and iframe use one dictionary popup.
-- Popup Listen plays one selected word from the Clara or Marcus word database.
+- Popup Listen plays one selected word from the Clara or Marcus word database bundled with the app. Both word databases are available offline from the first install and take about 842 MB (803 MiB) together.
 - Browser and device speech are not used.
 - Audiobooks download one book at a time as Clara, Marcus, or Both.
 - Downloaded book audio works from browser Cache Storage when the browser retains the cache.
@@ -32,13 +32,13 @@ npm test
 
 ## Audio hosting
 
-Set the shared audiobook root in the build environment:
+Set the audiobook root in the build environment:
 
 ```text
 VITE_AUDIO_CDN_URL=https://audio.example.com
 ```
 
-The app adds `/clara` and `/marcus` when it loads manifests. Keep R2 credentials out of Vite variables and Git. See [VOICE_SETUP.md](./VOICE_SETUP.md).
+Only audiobook manifests and book files use this root. Popup word audio is served from the app's local `public/voice-assets/` directory and never falls back to the CDN. Keep R2 credentials out of Vite variables and Git. See [VOICE_SETUP.md](./VOICE_SETUP.md).
 
 ## Read next
 
@@ -52,4 +52,4 @@ The app adds `/clara` and `/marcus` when it loads manifests. Keep R2 credentials
 
 ## Do not commit
 
-Keep `.env.local`, R2 credentials, generated audio, model weights, private voice-generation output, and the ignored `voice-assets` directory out of Git.
+Keep `.env.local`, R2 credentials, book MP3s, model weights, private voice-generation output, and the ignored source `voice-assets` directory out of Git. The 803 MB popup word database under `public/voice-assets/` is intentional app data and must stay in Git.

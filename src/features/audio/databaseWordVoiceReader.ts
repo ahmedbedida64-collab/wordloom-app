@@ -1,16 +1,14 @@
 import {
-  getDownloadedVocabMeta,
-  playCatalogVocabWord,
-  playOfflineVocabWord,
   stopOfflineVocabPlayback,
+  playCatalogVocabWord,
 } from './offlineAudioStore';
 import {
   fetchAvailableVocabAudioCatalog,
   preloadVocabAudioCatalog,
 } from './wordloomVoiceReader';
-import { getAudioManifestStatus, type AudioVoiceKey } from './voiceManifest';
+import type { AudioVoiceKey } from './voiceManifest';
 
-export type DatabaseWordVoiceSource = 'offline-database' | 'database-catalog' | 'none';
+export type DatabaseWordVoiceSource = 'database-catalog' | 'none';
 
 export interface DatabaseWordVoiceOptions {
   signal?: AbortSignal;
@@ -48,9 +46,11 @@ function missingWordMessage(word: string): string {
   return `The word database has no voice clip for “${word}”.`;
 }
 
+const readyWordVoices = new Set<AudioVoiceKey>();
+
 /**
  * The only reader used by dictionary popups and word-level review controls.
- * It reads the selected narrator's downloaded vocabulary database or catalog.
+ * It reads only the selected narrator's bundled app vocabulary database.
  * It intentionally has no browser speech or other fallback.
  */
 export async function speakDatabaseWord(
@@ -63,22 +63,10 @@ export async function speakDatabaseWord(
   }
 
   const voice = selectedVoice(options);
-  const offlineResult = await playOfflineVocabWord(normalizedWord, {
-    signal: options.signal,
-    rate: options.rate,
-    expectedVoice: voice,
-    onEnd: options.onEnd,
-  });
-  if (offlineResult.played) {
-    return { played: true, source: 'offline-database' };
-  }
-  if (options.signal?.aborted) return { played: false, source: 'none' };
-
   const catalog = await fetchAvailableVocabAudioCatalog(voice, { signal: options.signal });
   if (options.signal?.aborted) return { played: false, source: 'none' };
   if (!catalog) {
-    const error =
-      'The word voice database is not available. Download the selected vocabulary pack or connect the voice catalog.';
+    const error = 'The bundled word voice database is missing from this app installation.';
     options.onError?.(error);
     return { played: false, source: 'none', error };
   }
@@ -122,22 +110,9 @@ export async function speakDatabasePhrase(
   const catalog = await fetchAvailableVocabAudioCatalog(voice, { signal: options.signal });
   const missingWords: string[] = [];
   let playedWordCount = 0;
-  let usedOfflineDatabase = false;
-  let usedCatalog = false;
 
   for (const word of words) {
     if (options.signal?.aborted) return { played: false, source: 'none', missingWords };
-
-    const offlineResult = await playOfflineVocabWord(word, {
-      signal: options.signal,
-      rate: options.rate,
-      expectedVoice: voice,
-    });
-    if (offlineResult.played) {
-      playedWordCount += 1;
-      usedOfflineDatabase = true;
-      continue;
-    }
 
     if (catalog) {
       const catalogResult = await playCatalogVocabWord(word, catalog.manifest, catalog.baseUrl, {
@@ -146,7 +121,6 @@ export async function speakDatabasePhrase(
       });
       if (catalogResult.played) {
         playedWordCount += 1;
-        usedCatalog = true;
         continue;
       }
     }
@@ -158,7 +132,7 @@ export async function speakDatabasePhrase(
   if (!playedWordCount) {
     const error = catalog
       ? `The word voice database has no clips for this text${missingWords.length ? ` (${missingWords.length} missing)` : ''}.`
-      : 'The word voice database is not available. Download the selected vocabulary pack or connect the voice catalog.';
+      : 'The bundled word voice database is missing from this app installation.';
     options.onError?.(error);
     return { played: false, source: 'none', missingWords, error };
   }
@@ -169,7 +143,7 @@ export async function speakDatabasePhrase(
   options.onEnd?.();
   return {
     played: true,
-    source: usedOfflineDatabase && !usedCatalog ? 'offline-database' : 'database-catalog',
+    source: 'database-catalog',
     missingWords,
   };
 }
@@ -178,14 +152,14 @@ export async function preloadDatabaseWordVoice(
   voice: AudioVoiceKey,
   options: { signal?: AbortSignal } = {}
 ): Promise<boolean> {
-  const downloaded = getDownloadedVocabMeta();
-  if (downloaded?.voice === voice) return true;
-  return preloadVocabAudioCatalog(voice, options);
+  const ready = await preloadVocabAudioCatalog(voice, options);
+  if (ready) readyWordVoices.add(voice);
+  else readyWordVoices.delete(voice);
+  return ready;
 }
 
 export function isDatabaseWordVoiceReady(voice?: AudioVoiceKey): boolean {
-  const downloaded = getDownloadedVocabMeta();
-  return Boolean(downloaded && (!voice || downloaded.voice === voice)) || getAudioManifestStatus().configured;
+  return voice ? readyWordVoices.has(voice) : readyWordVoices.size > 0;
 }
 
 export function stopDatabaseWordVoice(): void {

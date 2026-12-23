@@ -1,0 +1,225 @@
+{
+  "version": "2026-12-19",
+  "generatedAt": "2026-12-19T15:21:19.960627Z",
+  "voice": "af_heart",
+  "voiceLabel": "Clara",
+  "format": "mp3",
+  "mimeType": "audio/mpeg",
+  "wordCount": 58294,
+  "totalBytes": 414749094,
+  "files": [
+    {
+      "id": "shard-000",
+      "path": "vocab/af_heart/shard-000.mp3",
+      "bytes": 14445933,
+      "mimeType": "audio/mpeg",
+      "sha256": "ff4ad6e6415f2e832cdc0c7d678fd47eeca6f12b2c5586dffc3029f20cc00c85"
+    },
+    {
+      "id": "shard-001",
+      "path": "vocab/af_heart/shard-001.mp3",
+      "bytes": 14355981,
+      "mimeType": "audio/mpeg",
+      "sha256": "27dd0642f6e43053ba4d783b759879cf990095959bad0f82f70e6bc1faf8b44e"
+    },
+    {
+      "id": "shard-002",
+      "path": "vocab/af_heart/shard-002.mp3",
+      "bytes": 13903341,
+      "mimeType": "audio/mpeg",
+      "sha256": "5050bc8856e3c52755130f14158dafa72be683268934120c74a31c68575fd82b"
+    },
+    {
+      "id": "shard-003",
+      "path": "vocab/af_heart/shard-003.mp3",
+      "bytes": 13959885,
+      "mimeType": "audio/mpeg",
+      "sha256": "36e2415cbd496f2364694de91147d2f71e2cf363e6fa6ed0d6bc5ff88bb11c0c"
+    },
+    {
+      "id": "shard-004",
+      "path": "vocab/af_heart/shard-004.mp3",
+      "bytes": 14053677,
+      "mimeType": "audio/mpeg",
+      "sha256": "69ca80aab801cdc5d5f23e5b2e358ebb05f0378679ff5cff2251147d24c203ea"
+    },
+    {
+      "id": "shard-005",
+      "path": "vocab/af_heart/shard-005.mp3",
+      "bytes": 14325261,
+      "mimeType": "audio/mpeg",
+      "sha256": "c6349b72d3f6c61e54c907eaa0d3ae9377bd25e61bf83e7fa9d5d4ae1b1ce2b1"
+    },
+    {
+      "id": "shard-006",
+      "path": "vocab/af_heart/shard-006.mp3",
+      "bytes": 14179149,
+      "mimeType": "audio/mpeg",
+      "sha256": "10d05eccb11eef56d6ca2007903e4cd6a25264e20a0742c85d0106eb2da6f65d"
+    },
+    {
+      "id": "shard-007",
+      "path": "vocab/af_heart/shard-007.mp3",
+      "bytes": 14176077,
+      "mimeType": "audio/mpeg",
+      "sha256": "c757d6273dfef3c6ee3320e1ea923d1c5964dfbae1d9406cfe52bfdb891e27c2"
+    },
+    {
+      "id": "shard-008",
+      "path": "vocab/af_heart/shard-008.mp3",
+      "bytes": 14536077,
+      "mimeType": "audio/mpeg",
+      "sha256": "94b9d0f722d999fa306c7403ae53f8e1c3c9dad8a65fe0dc4c6da8e5cf002767"
+    },
+    {
+      "id": "shard-009",
+      "path": "vocab/af_heart/shard-009.mp3",
+      "bytes": 14048685,
+      "mimeType": "audio/mpeg",
+      "sha256": "e0c59b2561c8a4f38b40e47e3723ad65396b46d359b308b219019bf7adb9578d"
+    },
+    {
+      "id": "shard-010",
+      "path": "vocab/af_heart/shard-010.mp3",
+      "bytes": 13978989,
+      "mimeType": "audio/mpeg",
+      "sha256": "a26fa0a5f41660927793adeec4609276bd055a329d1e15e10d2aaa7d40bd888f"
+    },
+    {
+      "id": "shard-011",
+      "path": "vocab/af_heart/shard-011.mp3",
+      "bytes": 13914189,
+      "mimeType": "audio/mpeg",
+      "sha256": "ae7425ce005d9420518c01a228a72c6d5ce8ba270a3e35f3eea001dbbd449200"
+    },
+    {
+      "id": "shard-012",
+      "path": "vocab/af_heart/shard-012.mp3",
+      "bytes": 14505645,
+      "mimeType": "audio/mpeg",
+      "sha256": "b8687226adf3f18d41dae8ffaee7df0c63cd454004b07d5eb02649651650fc62"
+    },
+    {
+      "id": "shard-013",
+      "path": "vocab/af_heart/shard-013.mp3",
+      "bytes": 14184717,
+      "mimeType": "audio/mpeg",
+      "sha256": "858e6f2bb76869af577de18545aec9a4f1d8c77b36a83b0686e156a48edfecbf"
+    },
+    {
+      "id": "shard-014",
+      "path": "vocab/af_heart/shard-014.mp3",
+      "bytes": 14047917,
+      "mimeType": "audio/mpeg",
+      "sha256": "de65aaf183747b7ffe35d642aef47d85a91166b2880d2b89701ece6d13355400"
+    },
+    {
+      "id": "shard-015",
+      "path": "vocab/af_heart/shard-015.mp3",
+      "bytes": 14308365,
+      "mimeType": "audio/mpeg",
+      "sha256": "a7f30e3de86e814b51420d4fb7abf9344dc55e42298cf1d673eb4a48b8c868b7"
+    },
+    {
+      "id": "shard-016",
+      "path": "vocab/af_heart/shard-016.mp3",
+      "bytes": 14411661,
+      "mimeType": "audio/mpeg",
+      "sha256": "98e7075569405bb953f550506098fde2cddfde7f16afcf0216b2684e263d03b7"
+    },
+    {
+      "id": "shard-017",
+      "path": "vocab/af_heart/shard-017.mp3",
+      "bytes": 14429997,
+      "mimeType": "audio/mpeg",
+      "sha256": "b3a5f32ea84fca95e4b2a96890097321806b6612d55ef92b500a60eb4caa5ae7"
+    },
+    {
+      "id": "shard-018",
+      "path": "vocab/af_heart/shard-018.mp3",
+      "bytes": 14127021,
+      "mimeType": "audio/mpeg",
+      "sha256": "c765a58df4d347432fd00f4df6996e7de8352c40f5c2b2124ab4b94f3258cf69"
+    },
+    {
+      "id": "shard-019",
+      "path": "vocab/af_heart/shard-019.mp3",
+      "bytes": 14109645,
+      "mimeType": "audio/mpeg",
+      "sha256": "a2cd66a33e68f656fe0934c5fe92facaa7521e757b83ff33edc9f9ac11ee7af2"
+    },
+    {
+      "id": "shard-020",
+      "path": "vocab/af_heart/shard-020.mp3",
+      "bytes": 14275629,
+      "mimeType": "audio/mpeg",
+      "sha256": "93005c234492e6e76bdd9c0e9efc6c9bb878c86536b702fbf4a984173c414266"
+    },
+    {
+      "id": "shard-021",
+      "path": "vocab/af_heart/shard-021.mp3",
+      "bytes": 14273229,
+      "mimeType": "audio/mpeg",
+      "sha256": "df49818c5060ba02d2c4b3220cd9c9c1b4ac7c023c6a1bb9c9cd197ff39800b3"
+    },
+    {
+      "id": "shard-022",
+      "path": "vocab/af_heart/shard-022.mp3",
+      "bytes": 14378253,
+      "mimeType": "audio/mpeg",
+      "sha256": "d408defa2907dc63795eb0b2968735353aa9dff839bb8001d4737a93a140751e"
+    },
+    {
+      "id": "shard-023",
+      "path": "vocab/af_heart/shard-023.mp3",
+      "bytes": 14057037,
+      "mimeType": "audio/mpeg",
+      "sha256": "955e09124b87d95ef13d6879f26e81fe107c42aa31e19cf43d1737ff51be7257"
+    },
+    {
+      "id": "shard-024",
+      "path": "vocab/af_heart/shard-024.mp3",
+      "bytes": 14220429,
+      "mimeType": "audio/mpeg",
+      "sha256": "69e0ae1972b08ab0f60876671abde6b5b94c7f1a180d0fab5a61d65a42fff351"
+    },
+    {
+      "id": "shard-025",
+      "path": "vocab/af_heart/shard-025.mp3",
+      "bytes": 14034189,
+      "mimeType": "audio/mpeg",
+      "sha256": "a9dbd8256f4ae85038127f1eddb10ce39e053f655110b1e96245f84911f07a8f"
+    },
+    {
+      "id": "shard-026",
+      "path": "vocab/af_heart/shard-026.mp3",
+      "bytes": 14149485,
+      "mimeType": "audio/mpeg",
+      "sha256": "8ef012ebd065f1c24399566d346fa4247225ca8625d68c57d14e8c9d54b9e0ac"
+    },
+    {
+      "id": "shard-027",
+      "path": "vocab/af_heart/shard-027.mp3",
+      "bytes": 14413197,
+      "mimeType": "audio/mpeg",
+      "sha256": "0de0c8defa9fcc53cb95675332bd6f6bcf0db05be091f17f3c6dc3abda90aab2"
+    },
+    {
+      "id": "shard-028",
+      "path": "vocab/af_heart/shard-028.mp3",
+      "bytes": 13925997,
+      "mimeType": "audio/mpeg",
+      "sha256": "183c4adcdcb85d64c5e691fbcd1a6867d34061f77d895a4f290fcd2018511b58"
+    },
+    {
+      "id": "shard-029",
+      "path": "vocab/af_heart/shard-029.mp3",
+      "bytes": 3019437,
+      "mimeType": "audio/mpeg",
+      "sha256": "3a7f12b8859fdd5421981d4579fd318aaf9f09cfbe0005c6b28335224b16e1ce"
+    }
+  ],
+  "indexPath": "vocab/af_heart/vocab-index.json",
+  "indexBytes": 3138883,
+  "indexSha256": "75c292337eaff80fa885d09abd4f70c4865d4c9fe53c72798b5710ee0040151c"
+}

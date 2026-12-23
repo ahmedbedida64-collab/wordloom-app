@@ -9,27 +9,27 @@ Wordloom has two audio collections:
 
 Do not put audio bytes in JavaScript or Laravel database rows.
 
-## Required folder layout
+## Bundled popup word database
+
+The popup voice database is app data, not an audiobook download. Both narrator catalogs must remain in Git and in every production build:
 
 ```text
-voice-assets/
+public/voice-assets/
 ├── clara/
-│   ├── books-manifest.json
-│   ├── books/
 │   ├── vocab-manifest.json
 │   └── vocab/
 └── marcus/
-    ├── books-manifest.json
-    ├── books/
     ├── vocab-manifest.json
     └── vocab/
 ```
 
-The app maps `af_heart` to Clara and `am_michael` to Marcus. Keep the manifest paths and the narrator folders unchanged.
+The bundled catalogs contain 58,294 words per narrator and total about 842 MB (803 MiB). The app maps `af_heart` to Clara and `am_michael` to Marcus. Keep the manifest paths and narrator folders unchanged. Popup, review, and page word reading use these local files only; there is no word-audio CDN fallback.
+
+Do not add the full audiobook MP3 collections to `public/` or the initial app package.
 
 ## Configure the audiobook CDN
 
-Set one root URL when deploying another catalog. If this variable is empty or missing, the app uses the current public Wordloom R2 root automatically. The app adds `/clara` or `/marcus` itself:
+Set the audiobook root URL when deploying another catalog. If this variable is empty or missing, the app uses the current public Wordloom R2 root automatically. The app adds `/clara` or `/marcus` itself:
 
 ```text
 VITE_AUDIO_CDN_URL=https://audio.example.com
@@ -37,7 +37,7 @@ VITE_AUDIO_CDN_URL=https://audio.example.com
 
 For the current development R2 bucket, the public `r2.dev` root is `https://pub-4c15b628e34f47ceb1c2b1aa3c7e4bfd.r2.dev`. It is suitable for testing. Use a custom domain before production.
 
-### Required browser CORS policy
+### Audiobook browser CORS policy
 
 In Cloudflare, open **R2 → wordloom-audiobooks → Settings → CORS Policy** and allow public browser reads. Use this policy:
 
@@ -53,7 +53,7 @@ In Cloudflare, open **R2 → wordloom-audiobooks → Settings → CORS Policy** 
 ]
 ```
 
-This bucket contains public audio files. The policy permits browser reads and byte-range playback; it does not grant browser write access. Without CORS, a URL can return HTTP 200 in Terminal while browsers block it.
+This bucket contains public audiobook files. The policy permits browser reads and byte-range playback; it does not grant browser write access. Without CORS, a URL can return HTTP 200 in Terminal while browsers block it. CORS is only needed for the audiobook host; popup word audio is served by the app itself.
 
 Never put an R2 access key or secret in a Vite variable, source file, Git commit, or client bundle.
 
@@ -73,7 +73,7 @@ The current bucket has:
 - Clara: 223 objects, about 3.27 GiB.
 - Marcus: 223 objects, about 3.60 GiB.
 
-The popup vocabulary collection was not included in that upload. It is a separate release-package task.
+Do not upload the popup vocabulary collection to R2 for app playback. The app reads the bundled copy under `public/voice-assets/`.
 
 ## User behavior
 
@@ -81,6 +81,7 @@ The popup vocabulary collection was not included in that upload. It is a separat
 - Download offers Clara, Marcus, or Both.
 - The selected book is stored in Cache Storage for offline playback.
 - Removing one narrator does not remove the other narrator's copy.
+- The Clara and Marcus word catalogs are included in the initial app download and work offline without a separate voice-pack download.
 - Popup Listen plays the selected word alone from the selected narrator's word database.
 - Review phrases and custom/imported pages sequence word clips from the same database.
 - Missing word clips produce an unavailable message. Browser speech is never used.

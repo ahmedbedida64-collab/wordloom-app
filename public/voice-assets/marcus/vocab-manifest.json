@@ -1,0 +1,225 @@
+{
+  "version": "2026-12-19",
+  "generatedAt": "2026-12-19T15:23:07.206880Z",
+  "voice": "am_michael",
+  "voiceLabel": "Marcus",
+  "format": "mp3",
+  "mimeType": "audio/mpeg",
+  "wordCount": 58294,
+  "totalBytes": 420598470,
+  "files": [
+    {
+      "id": "shard-000",
+      "path": "vocab/am_michael/shard-000.mp3",
+      "bytes": 14765037,
+      "mimeType": "audio/mpeg",
+      "sha256": "b84038167f2d900d191472c346988e325901612211009539ad4d2a1ddf7d1d66"
+    },
+    {
+      "id": "shard-001",
+      "path": "vocab/am_michael/shard-001.mp3",
+      "bytes": 14601165,
+      "mimeType": "audio/mpeg",
+      "sha256": "75b6e36ba8ef34bea7753a98562890744a108291d4d35bf64dd833bb58b6b887"
+    },
+    {
+      "id": "shard-002",
+      "path": "vocab/am_michael/shard-002.mp3",
+      "bytes": 13904013,
+      "mimeType": "audio/mpeg",
+      "sha256": "aab135677e29353785d443a6970d03b091c0c8d4c8506bf12a1eac96a314572f"
+    },
+    {
+      "id": "shard-003",
+      "path": "vocab/am_michael/shard-003.mp3",
+      "bytes": 14004429,
+      "mimeType": "audio/mpeg",
+      "sha256": "738f1e56a6b6e51bd31ac8ac066f7b895d444f6696142b98a0ff398203b799e2"
+    },
+    {
+      "id": "shard-004",
+      "path": "vocab/am_michael/shard-004.mp3",
+      "bytes": 14218893,
+      "mimeType": "audio/mpeg",
+      "sha256": "910b3cb3c78cf080c3a60fd6718d12bd6e52c7861e4415c3a28b419751e91ee6"
+    },
+    {
+      "id": "shard-005",
+      "path": "vocab/am_michael/shard-005.mp3",
+      "bytes": 14590989,
+      "mimeType": "audio/mpeg",
+      "sha256": "f289a7757bf12d64125bc35342f65a95c2a82e477a86d16971c7aaa1acd7d3cb"
+    },
+    {
+      "id": "shard-006",
+      "path": "vocab/am_michael/shard-006.mp3",
+      "bytes": 14527533,
+      "mimeType": "audio/mpeg",
+      "sha256": "4266792cff0c71447d8efd0b683880e03b21090b326432f6b3e573931e43b951"
+    },
+    {
+      "id": "shard-007",
+      "path": "vocab/am_michael/shard-007.mp3",
+      "bytes": 14435085,
+      "mimeType": "audio/mpeg",
+      "sha256": "f70c25365b42e72c75ac2c3901aece45400ab08cd75ef90a4e00fce7d094f94f"
+    },
+    {
+      "id": "shard-008",
+      "path": "vocab/am_michael/shard-008.mp3",
+      "bytes": 14925261,
+      "mimeType": "audio/mpeg",
+      "sha256": "968c57b6651dd86cf864de5a7f8afa2c3d5269bc0e282fe3e911c096fd4bc564"
+    },
+    {
+      "id": "shard-009",
+      "path": "vocab/am_michael/shard-009.mp3",
+      "bytes": 14303853,
+      "mimeType": "audio/mpeg",
+      "sha256": "87b736dccb08d9d6e3a1e30751b0b4ba96c087cb8e73f30102368444d72415fe"
+    },
+    {
+      "id": "shard-010",
+      "path": "vocab/am_michael/shard-010.mp3",
+      "bytes": 14155245,
+      "mimeType": "audio/mpeg",
+      "sha256": "e92af8b6f8c23339ebc9709770a35e35c152d630378b8a4c2ae318c17d5888b3"
+    },
+    {
+      "id": "shard-011",
+      "path": "vocab/am_michael/shard-011.mp3",
+      "bytes": 14030733,
+      "mimeType": "audio/mpeg",
+      "sha256": "cd6ee4395dec0657efa634152126e9483b460cd99334e5f8d87e44d0eeee258d"
+    },
+    {
+      "id": "shard-012",
+      "path": "vocab/am_michael/shard-012.mp3",
+      "bytes": 14903949,
+      "mimeType": "audio/mpeg",
+      "sha256": "65827963a49a406c9c31ce172f920fb295d34fe1cb10ece24c557db928749643"
+    },
+    {
+      "id": "shard-013",
+      "path": "vocab/am_michael/shard-013.mp3",
+      "bytes": 14390253,
+      "mimeType": "audio/mpeg",
+      "sha256": "10c43f0bb802c389db526e41be2b7f03b6846c3aad37f786dc7c789c749e71f1"
+    },
+    {
+      "id": "shard-014",
+      "path": "vocab/am_michael/shard-014.mp3",
+      "bytes": 14147565,
+      "mimeType": "audio/mpeg",
+      "sha256": "2d10ee2c9ef1d09f27fe0154e4a6cf3eae2f1650d632264195a32d87b4915431"
+    },
+    {
+      "id": "shard-015",
+      "path": "vocab/am_michael/shard-015.mp3",
+      "bytes": 14519181,
+      "mimeType": "audio/mpeg",
+      "sha256": "668af537a815a28b03538e9b9caf3215c427634cf95efbbc9bb8ce1102f2ef73"
+    },
+    {
+      "id": "shard-016",
+      "path": "vocab/am_michael/shard-016.mp3",
+      "bytes": 14719149,
+      "mimeType": "audio/mpeg",
+      "sha256": "fc4edbabcae10c0d5ac03865106fa080d7337248183ccb3534f8f60e6d2c0a82"
+    },
+    {
+      "id": "shard-017",
+      "path": "vocab/am_michael/shard-017.mp3",
+      "bytes": 14736621,
+      "mimeType": "audio/mpeg",
+      "sha256": "0c8a1863773c98174a2818114b7292d6fa474164096ae76717a3692e9b2a70b9"
+    },
+    {
+      "id": "shard-018",
+      "path": "vocab/am_michael/shard-018.mp3",
+      "bytes": 14268333,
+      "mimeType": "audio/mpeg",
+      "sha256": "74bb509e22cc6062259e5317aebc98c68cf707b00060a0c1077ab5b257a87a3a"
+    },
+    {
+      "id": "shard-019",
+      "path": "vocab/am_michael/shard-019.mp3",
+      "bytes": 14154189,
+      "mimeType": "audio/mpeg",
+      "sha256": "0f34906e505bbb13d33bf5b03f9ce68ec8a8cda3044f4ba43b4c546bca9e63c3"
+    },
+    {
+      "id": "shard-020",
+      "path": "vocab/am_michael/shard-020.mp3",
+      "bytes": 14496141,
+      "mimeType": "audio/mpeg",
+      "sha256": "21b90b99f264e6f78cb3195f24e2a78018cfa30e7a3d40b3fac2de9777b48217"
+    },
+    {
+      "id": "shard-021",
+      "path": "vocab/am_michael/shard-021.mp3",
+      "bytes": 14555469,
+      "mimeType": "audio/mpeg",
+      "sha256": "5483f6ea28b9fc6571b897ef2dbff287795cd2567968cb180ac97c29745650d9"
+    },
+    {
+      "id": "shard-022",
+      "path": "vocab/am_michael/shard-022.mp3",
+      "bytes": 14590029,
+      "mimeType": "audio/mpeg",
+      "sha256": "6f29df4c8ff007cfc4c3518e218d923a0d78a267ea4674832c3aa8cfd479a48b"
+    },
+    {
+      "id": "shard-023",
+      "path": "vocab/am_michael/shard-023.mp3",
+      "bytes": 14002605,
+      "mimeType": "audio/mpeg",
+      "sha256": "cbb28e8653a8fe4c07656521c7d68892868c07254b14404731f6d157d566002b"
+    },
+    {
+      "id": "shard-024",
+      "path": "vocab/am_michael/shard-024.mp3",
+      "bytes": 14242413,
+      "mimeType": "audio/mpeg",
+      "sha256": "a82583541847a00a22e7ffd074ac64a9610c1a3fc892fe9e92a84ee9eeafe866"
+    },
+    {
+      "id": "shard-025",
+      "path": "vocab/am_michael/shard-025.mp3",
+      "bytes": 14146893,
+      "mimeType": "audio/mpeg",
+      "sha256": "466add78f65b758df1b7f5a6bf1fa49ea66141355636149719fbe513b3911b65"
+    },
+    {
+      "id": "shard-026",
+      "path": "vocab/am_michael/shard-026.mp3",
+      "bytes": 14223021,
+      "mimeType": "audio/mpeg",
+      "sha256": "826439cedc8c1ee37550da028b87540c53a26b1447a324d49b4a5aaca903d4c3"
+    },
+    {
+      "id": "shard-027",
+      "path": "vocab/am_michael/shard-027.mp3",
+      "bytes": 14824077,
+      "mimeType": "audio/mpeg",
+      "sha256": "57c31d02b163f5a98d8974aca4f5af15fd4da0f672c4cc636932212768e025da"
+    },
+    {
+      "id": "shard-028",
+      "path": "vocab/am_michael/shard-028.mp3",
+      "bytes": 14003181,
+      "mimeType": "audio/mpeg",
+      "sha256": "82470802a7665457663f303a91eacd3ea80f79646cc37ac6644bb168e81f739a"
+    },
+    {
+      "id": "shard-029",
+      "path": "vocab/am_michael/shard-029.mp3",
+      "bytes": 3213165,
+      "mimeType": "audio/mpeg",
+      "sha256": "e7ec0c377f632dd76585110c3246795f6f2fa931f2ce74ce5cf40d6d5b621931"
+    }
+  ],
+  "indexPath": "vocab/am_michael/vocab-index.json",
+  "indexBytes": 3139944,
+  "indexSha256": "cf32d0cafb6ba1144ffb3728cb4549b33fc2d1dca6cb4dabd507403a017163a9"
+}

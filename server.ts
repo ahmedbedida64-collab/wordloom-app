@@ -384,13 +384,83 @@ async function startServer() {
     res.status(404).json({ error: 'API endpoint not found.' });
   });
 
+  const voiceAssetsDir =
+    process.env.NODE_ENV === 'production'
+      ? path.join(PROJECT_ROOT, 'dist', 'voice-assets')
+      : path.join(PROJECT_ROOT, 'public', 'voice-assets');
   app.use(
     '/voice-assets',
-    express.static(path.join(PROJECT_ROOT, 'voice-assets'), {
+    express.static(voiceAssetsDir, {
       acceptRanges: true,
       maxAge: '1h',
     })
   );
+
+  app.use('/voice-assets', async (req: Request, res: Response, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      next();
+      return;
+    }
+
+    const match = req.path.match(/^\/(clara|marcus)(?:\/(.*))?$/);
+    if (!match) {
+      next();
+      return;
+    }
+
+    const [, voiceFolder, relativePath = ''] = match;
+    if (relativePath !== 'books-manifest.json' && !relativePath.startsWith('books/')) {
+      next();
+      return;
+    }
+    const segments = relativePath.split('/').filter(Boolean);
+    if (segments.some((segment) => segment === '.' || segment === '..')) {
+      res.status(400).end();
+      return;
+    }
+
+    const cdnBaseUrl =
+      process.env.VITE_AUDIO_CDN_URL?.trim() ||
+      'https://pub-4c15b628e34f47ceb1c2b1aa3c7e4bfd.r2.dev';
+    const upstreamUrl = `${cdnBaseUrl.replace(/\/+$/, '')}/${voiceFolder}/${segments.join('/')}`;
+
+    try {
+      const upstream = await fetch(upstreamUrl, {
+        headers: req.headers.range ? { Range: String(req.headers.range) } : undefined,
+      });
+      res.status(upstream.status);
+      for (const header of [
+        'accept-ranges',
+        'cache-control',
+        'content-length',
+        'content-range',
+        'content-type',
+        'etag',
+        'last-modified',
+      ]) {
+        const value = upstream.headers.get(header);
+        if (value) res.setHeader(header, value);
+      }
+      res.setHeader('accept-ranges', 'bytes');
+
+      if (req.method === 'HEAD') {
+        res.end();
+        return;
+      }
+      if (!upstream.ok && upstream.status !== 206) {
+        res.end(await upstream.text());
+        return;
+      }
+      res.end(Buffer.from(await upstream.arrayBuffer()));
+    } catch (error) {
+      console.error(`Voice asset proxy failed for ${upstreamUrl}:`, error);
+      res.status(502).end('Could not load the voice asset.');
+    }
+  });
+
+  app.use('/voice-assets', (_req: Request, res: Response) => {
+    res.status(404).end();
+  });
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');

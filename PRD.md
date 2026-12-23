@@ -19,7 +19,7 @@ Wordloom is a local-first reading and vocabulary app. Users browse books, read b
 - Show the selected word and its local translation/definition data.
 - Allow the popup to collapse into a smaller card and reopen.
 - Play the selected word alone using Clara or Marcus database audio.
-- Work offline with the installed word database.
+- Include both Clara and Marcus word databases in the initial app download and work offline from first install.
 - Show a clear unavailable state when a word clip is missing.
 - Never use browser speech, device speech, or an online TTS fallback.
 
@@ -50,7 +50,7 @@ Before public release:
 
 1. Serve audiobook files from a production custom domain.
 2. Verify CORS and byte-range playback on target browsers.
-3. Package the Clara and Marcus word databases for first-launch offline use.
+3. Verify the bundled Clara and Marcus word databases in a clean production install.
 4. Test book downloads and offline playback after reload.
 5. Test keyboard access, screen-reader labels, touch targets, and narrow layouts.
 6. Confirm rights to distribute the book text and generated audio.

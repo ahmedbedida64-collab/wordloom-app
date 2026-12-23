@@ -7,6 +7,8 @@
 - Browser and device speech fallbacks were removed.
 - Book downloads support Clara, Marcus, or Both.
 - Each book/narrator download has independent offline storage and removal.
+- Clara and Marcus popup word catalogs are bundled under `public/voice-assets/` and work offline from first install.
+- Popup word reading uses local bundled files only; the audiobook CDN is not used for popup clips.
 - The decorative 3D background and unused Three.js dependencies were removed.
 - Architecture and cleanup documentation were consolidated.
 - Clara and Marcus audiobook catalogs were uploaded to Cloudflare R2.
@@ -19,13 +21,11 @@
 4. Verify book listing, streaming, download, reload, offline playback, and removal for both narrators.
 5. Publish the app build.
 
-## Do after audiobook release
+## Remaining product work
 
-1. Package the Clara and Marcus `vocab/` trees and manifests as internal app data.
-2. Verify popup word playback offline on first launch.
-3. Add browser tests for download, offline reload, responsive layouts, keyboard access, and screen readers.
-4. Expand the local translation lexicon using a licensed dataset.
-5. Split `App.tsx` and `reviewGamesController.ts` around stable, tested boundaries.
+1. Add browser tests for download, offline reload, responsive layouts, keyboard access, and screen readers.
+2. Expand the local translation lexicon using a licensed dataset.
+3. Split `App.tsx` and `reviewGamesController.ts` around stable, tested boundaries.
 
 ## Do before account sync
 

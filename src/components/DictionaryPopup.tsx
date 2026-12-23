@@ -68,14 +68,14 @@ export const DictionaryPopup: React.FC<DictionaryPopupProps> = ({
         if (!controller.signal.aborted) {
           setVoiceReady(ready);
           if (!ready) {
-            setVoiceStatus('Word audio could not load. Check your connection and the audio host CORS settings.');
+            setVoiceStatus('The bundled word database is missing from this app installation.');
           }
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
           setVoiceReady(false);
-          setVoiceStatus('Word audio could not load. Check your connection and the audio host CORS settings.');
+          setVoiceStatus('The bundled word database is missing from this app installation.');
         }
       });
     return () => {
@@ -110,8 +110,8 @@ export const DictionaryPopup: React.FC<DictionaryPopupProps> = ({
       if (controller.signal.aborted) return;
       setVoiceStatus(
         outcome.played
-          ? 'Played from the downloaded word voice database.'
-          : outcome.error || 'This word is not in the downloaded voice database.'
+          ? 'Played from the word database included with the app.'
+          : outcome.error || 'This word is not in the bundled voice database.'
       );
     } finally {
       if (playbackAbortRef.current === controller) {

@@ -5,11 +5,15 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { normalizeVocabIndex, validateBookAudioManifest, validateVocabAudioManifest } from './voiceManifest';
 
 const datasetRoot = resolve(process.cwd(), 'voice-assets');
+const bundledWordDatasetRoot = resolve(process.cwd(), 'public/voice-assets');
 const voices = [
   { folder: 'clara', key: 'af_heart' },
   { folder: 'marcus', key: 'am_michael' },
 ] as const;
 const datasetAvailable = voices.every(({ folder }) => existsSync(resolve(datasetRoot, folder)));
+const bundledWordDatasetAvailable = voices.every(({ folder }) =>
+  existsSync(resolve(bundledWordDatasetRoot, folder, 'vocab-manifest.json'))
+);
 
 function assertContainedFile(root: string, relativePath: string, expectedBytes: number): void {
   const absolutePath = resolve(root, relativePath);
@@ -42,9 +46,9 @@ test('local audiobook datasets cover every catalog book with matching file sizes
   }
 });
 
-test('local vocabulary datasets have complete indexes and matching shard sizes', { skip: !datasetAvailable }, () => {
+test('bundled vocabulary datasets have complete indexes and matching shard sizes', { skip: !bundledWordDatasetAvailable }, () => {
   for (const { folder, key } of voices) {
-    const root = resolve(datasetRoot, folder);
+    const root = resolve(bundledWordDatasetRoot, folder);
     const raw = JSON.parse(readFileSync(resolve(root, 'vocab-manifest.json'), 'utf8'));
     const manifest = validateVocabAudioManifest(raw);
     assert.ok(manifest, `${folder} vocabulary manifest should validate`);
