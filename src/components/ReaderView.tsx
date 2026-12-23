@@ -661,15 +661,16 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
       {!isCustomBook && bookAudioOpen && (
         <>
         <div
-          className={`flex flex-wrap items-center gap-3 px-4 sm:px-6 py-2.5 border-b text-xs sm:text-sm ${theme.chrome}`}
+          className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-4 sm:px-6 py-3 border-b text-xs sm:text-sm ${theme.chrome}`}
           aria-label="Wordloom Voice audio controls"
         >
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-3 min-w-[150px]">
             <button
               type="button"
               aria-label={bookAudioPlaying ? 'Pause audio' : 'Play audio'}
+              aria-pressed={bookAudioPlaying}
               onClick={() => void startOrToggleBuiltInBookAudio()}
-              className={`inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg border ${theme.border} hover:opacity-80`}
+              className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full border ${theme.border} hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2`}
             >
               {bookAudioPlaying ? (
                 <Pause className="w-4 h-4" aria-hidden="true" />
@@ -677,17 +678,37 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 <Play className="w-4 h-4" aria-hidden="true" />
               )}
             </button>
+            <div className="min-w-0">
+              <div className="font-semibold leading-5">Wordloom Voice</div>
+              <div className={`text-[11px] ${theme.muted}`}>
+                {downloadedMeta?.voice === 'am_michael'
+                  ? 'Marcus'
+                  : downloadedMeta?.voice === 'af_heart'
+                    ? 'Clara'
+                    : downloadVoiceChoice === 'am_michael'
+                      ? 'Marcus'
+                      : downloadVoiceChoice === 'both'
+                        ? 'Clara + Marcus'
+                        : 'Clara'}
+                {' · '}
+                {bookAudioKind === 'offline'
+                  ? 'Saved on this device'
+                  : bookAudioKind === 'stream'
+                    ? 'Streaming'
+                    : 'Ready to play'}
+              </div>
+            </div>
             <button
               type="button"
               aria-label="Stop audio"
               onClick={stopBookAudio}
-              className={`inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg border ${theme.border} hover:opacity-80`}
+              className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full border ${theme.border} hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2`}
             >
               <Square className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="flex-1 min-w-[160px] flex items-center gap-2">
+          <div className="flex-1 min-w-[180px] flex items-center gap-2">
             <span className={`tabular-nums text-[11px] sm:text-xs ${theme.muted}`}>
               {formatAudioDuration(currentTime)}
             </span>
@@ -700,7 +721,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               disabled={!bookAudioRef.current}
               onChange={handleSeek}
               aria-label="Seek book audio position"
-              className="flex-1 accent-amber-600 cursor-pointer disabled:opacity-40"
+              className="flex-1 accent-amber-700 cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
             />
             <span className={`tabular-nums text-[11px] sm:text-xs ${theme.muted}`}>
               {duration > 0 ? formatAudioDuration(duration) : '--:--'}
@@ -749,6 +770,33 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             </button>
           </div>
         </div>
+        {isDownloading && (
+          <div className={`px-4 sm:px-6 py-2 border-b ${theme.chrome}`}>
+            <div className="flex items-center justify-between gap-3 mb-1.5">
+              <span id="book-audio-download-label" className="text-xs font-medium">
+                Downloading {downloadVoiceChoice === 'both'
+                  ? 'Clara and Marcus'
+                  : downloadVoiceChoice === 'af_heart' ? 'Clara' : 'Marcus'} audio
+              </span>
+              <span className={`text-xs tabular-nums ${theme.muted}`}>
+                {downloadPercent ?? 0}%
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-labelledby="book-audio-download-label"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={downloadPercent ?? 0}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-current/10"
+            >
+              <div
+                className="h-full rounded-full bg-amber-600 transition-[width] duration-200"
+                style={{ width: `${downloadPercent ?? 0}%` }}
+              />
+            </div>
+          </div>
+        )}
         {downloadedVoiceMetas.length > 0 && (
           <div className={`flex flex-wrap items-center gap-2 px-4 sm:px-6 pb-2 text-xs ${theme.chrome}`}>
             <span className={theme.muted}>Saved:</span>
