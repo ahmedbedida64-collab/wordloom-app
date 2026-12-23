@@ -1,23 +1,34 @@
 # Wordloom Laravel API
 
-This directory contains Wordloom’s separate Laravel 13 API. It provides Sanctum auth routes, user-owned reading data, sync push/pull, account import/export and translation proxy routes.
-
-The current React runtime does not initialize the API client or sync engine. Local reading and review continue to use browser storage. See the repository [architecture](../ARCHITECTURE.md) for the current route, database, sync contract, client and Express boundaries.
+This folder contains Wordloom's separate Laravel 13 API. The current React runtime does not initialize the API client or sync engine, so local reading and review remain active without this service.
 
 ## Local setup
 
-From this directory:
+From `backend/`:
 
-    cp .env.example .env
-    php artisan key:generate
-    php artisan migrate
-    php artisan test
+```bash
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+php artisan test
+```
 
-The Laravel configuration defaults to SQLite when DB_CONNECTION is unset. The example environment file selects PostgreSQL. The effective connection depends on the environment; do not commit real environment files or credentials.
+The default connection is SQLite when `DB_CONNECTION` is unset. The example environment selects PostgreSQL. Use a private `.env`; never commit credentials.
 
-## Current limits
+## Current API areas
 
-- Sync pull returns JSON objects for book progress and vocabulary while the client contract expects arrays.
-- Push accepts up to 500 mutations, and the current client engine does not chunk requests or retry with backoff.
-- Pull does not paginate and uses an updated_at timestamp cursor.
-- Translation behavior differs from the Express endpoints and is not the app’s unified lookup path.
+- Authentication with Sanctum.
+- User-owned settings, progress, vocabulary, metrics, and sync mutations.
+- Sync pull and push.
+- Account export and import.
+- Translation proxy routes.
+
+## Known sync gaps
+
+- Pull response shapes for book progress and vocabulary do not currently match the client array types.
+- Push accepts up to 500 mutations, while the client does not yet chunk or retry with backoff.
+- Pull has no pagination and uses a time-only cursor.
+- Conflict and vocabulary tombstone rules differ between client and server.
+- Translation behavior differs from the Express routes.
+
+See [../LARAVEL_DATABASE_PLAN.md](../LARAVEL_DATABASE_PLAN.md) before enabling sync.

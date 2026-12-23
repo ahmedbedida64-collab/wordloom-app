@@ -1,19 +1,44 @@
-# Wordloom Development Status
+# Wordloom work plan
 
-## Existing capabilities
+## Done
 
-- Curated library, reading progress, favorites/history, custom-book import and creation.
-- Browser-local user-data repository with versioned keys, legacy migration, export/import, and an offline mutation queue.
-- Vocabulary review and games, including selected-narrator audio controls.
-- Five reading moods. Decorative 3D background scenes have been removed; localized review/game card depth remains.
-- Laravel account/sync API and a TypeScript sync engine are implemented and covered by tests, but are not initialized by the React runtime.
+- One dictionary popup is shared by the reader and iframe.
+- Popup Listen uses only the selected Clara or Marcus word database.
+- Browser and device speech fallbacks were removed.
+- Book downloads support Clara, Marcus, or Both.
+- Each book/narrator download has independent offline storage and removal.
+- The decorative 3D background and unused Three.js dependencies were removed.
+- Architecture and cleanup documentation were consolidated.
+- Clara and Marcus audiobook catalogs were uploaded to Cloudflare R2.
 
-## Follow-up work
+## Do next: publish the current audiobook release
 
-- Integrate authentication and sync orchestration in the client, including token lifecycle, account switching, retry behavior, and conflict/recovery flows.
-- Decide whether custom-book data should ever sync; it is local-only today and excluded from the Laravel schema.
-- Add browser-level end-to-end, keyboard, screen-reader, and responsive-viewport coverage.
-- Expand the bundled offline word lexicon beyond its current 110 entries when a licensed translation dataset is selected.
-- Continue visual polish without obscuring reading and study controls.
+1. Replace the R2 `r2.dev` URL with a custom domain for production.
+2. Configure public read access, CORS, `GET`, `HEAD`, and byte-range responses.
+3. Set `VITE_AUDIO_CDN_URL` in the production build environment.
+4. Verify book listing, streaming, download, reload, offline playback, and removal for both narrators.
+5. Publish the app build.
 
-Use [ARCHITECTURE.md](./ARCHITECTURE.md) for the current component and persistence map, [CLEANUP.md](./CLEANUP.md) for cleanup history and maintenance follow-ups, and [LARAVEL_DATABASE_PLAN.md](./LARAVEL_DATABASE_PLAN.md) for sync/database decisions.
+## Do after audiobook release
+
+1. Package the Clara and Marcus `vocab/` trees and manifests as internal app data.
+2. Verify popup word playback offline on first launch.
+3. Add browser tests for download, offline reload, responsive layouts, keyboard access, and screen readers.
+4. Expand the local translation lexicon using a licensed dataset.
+5. Split `App.tsx` and `reviewGamesController.ts` around stable, tested boundaries.
+
+## Do before account sync
+
+1. Align Laravel pull response shapes with the client types.
+2. Add pagination and a stable update cursor.
+3. Chunk queued mutations and add retry/backoff.
+4. Define conflict and tombstone behavior.
+5. Add sign-in merge, logout, and account switching.
+6. Test user isolation and two-device recovery.
+
+## References
+
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — current code and data boundaries.
+- [VOICE_SETUP.md](./VOICE_SETUP.md) — audio layout and hosting steps.
+- [CLEANUP.md](./CLEANUP.md) — completed cleanup and verification record.
+- [LARAVEL_DATABASE_PLAN.md](./LARAVEL_DATABASE_PLAN.md) — account sync plan.

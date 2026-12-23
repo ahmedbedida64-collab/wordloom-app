@@ -1,29 +1,28 @@
-# Wordloom Design System
+# Wordloom design rules
 
-## 1. Design Philosophy
-Wordloom uses an archival, human-centered visual language: paper-like reading surfaces, clothbound covers, restrained borders, and warm metallic accents. Keep reading and study controls clear before adding decoration.
+## Priority
 
----
+Make reading, translation, review, and audio controls easy to find and operate. Decoration must not hide a control or reduce contrast.
 
-## 2. Typography & Fonts
-- **Display & Hero**: `Fraunces` (Editorial serif with optical warmth).
-- **Body & UI**: `Plus Jakarta Sans` (Clean, highly legible geometric sans-serif).
-- **Telemetry & Numbers**: Tabular numerals (`tabular-nums`) for clean vertical alignment.
+## Visual system
 
----
+- Use Fraunces for display text and Plus Jakarta Sans for body and UI text.
+- Support the five moods: `white`, `black`, `brown`, `fern`, and `sky`.
+- Use the existing mood variables for surfaces, borders, text, and controls.
+- Reserve strong accents for primary actions, selected states, and book details.
 
-## 3. Color & Mood System
-- The application supports `white`, `black`, `brown`, `fern`, and `sky` moods.
-- Use existing CSS variables and mood-aware component styles so text, surfaces, borders, and controls retain contrast as the mood changes.
-- Reserve stronger accent colors for primary actions, selected states, and book-cover details.
+## Motion and depth
 
----
+- Keep motion subtle and optional.
+- Respect reduced-motion preferences.
+- Do not add a 3D background, scene, canvas, parallax layer, or Three.js renderer.
+- Existing card depth in review and games may remain when it improves hierarchy.
 
-## 4. Motion and Effects
-- `.gemini-glow`, `.shimmer-container`, and `.sparkle-ripple` provide optional emphasis and interaction feedback.
-- Keep effects subtle and nonessential to understanding or operating a control. Respect reduced-motion preferences when introducing motion.
+## Interaction and accessibility
 
-## 5. Interaction and Accessibility
-- Use semantic controls with accessible names; do not make color or animation the sole indicator of state.
-- Preserve visible keyboard focus and keyboard-operable controls.
-- Keep primary touch targets at least 44px where practical, and test narrow layouts rather than relying on desktop composition.
+- Use semantic buttons, links, inputs, and headings.
+- Give every control an accessible name.
+- Keep keyboard focus visible and keyboard operation complete.
+- Do not use color or animation as the only state indicator.
+- Keep touch targets at least 44px where practical.
+- Check narrow layouts before finishing a UI change.
