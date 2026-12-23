@@ -67,13 +67,15 @@ export const DictionaryPopup: React.FC<DictionaryPopupProps> = ({
       .then((ready) => {
         if (!controller.signal.aborted) {
           setVoiceReady(ready);
-          if (!ready) setVoiceStatus('The selected downloaded word voice is unavailable.');
+          if (!ready) {
+            setVoiceStatus('Word audio could not load. Check your connection and the audio host CORS settings.');
+          }
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
           setVoiceReady(false);
-          setVoiceStatus('The selected downloaded word voice is unavailable.');
+          setVoiceStatus('Word audio could not load. Check your connection and the audio host CORS settings.');
         }
       });
     return () => {
@@ -260,7 +262,7 @@ export const DictionaryPopup: React.FC<DictionaryPopupProps> = ({
               className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-current/15 px-4 py-2 text-sm font-semibold hover:opacity-80 disabled:opacity-50"
             >
               <Volume2 className="h-4 w-4" aria-hidden="true" />
-              <span>{!voiceReady ? 'Preparing…' : playing ? 'Playing…' : 'Listen'}</span>
+              <span>{!voiceReady ? 'Voice unavailable' : playing ? 'Playing…' : 'Listen'}</span>
             </button>
             <button
               type="button"
@@ -273,7 +275,7 @@ export const DictionaryPopup: React.FC<DictionaryPopupProps> = ({
           </div>
           {(voiceStatus || !voiceReady) && (
             <p className="max-w-[280px] text-right text-xs opacity-60" role="status" aria-live="polite">
-              {voiceStatus || 'Preparing the selected downloaded narrator…'}
+              {voiceStatus || 'Loading the selected word database…'}
             </p>
           )}
         </footer>

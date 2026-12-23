@@ -29,13 +29,31 @@ The app maps `af_heart` to Clara and `am_michael` to Marcus. Keep the manifest p
 
 ## Configure the audiobook CDN
 
-Set one root URL. The app adds `/clara` or `/marcus` itself:
+Set one root URL when deploying another catalog. If this variable is empty or missing, the app uses the current public Wordloom R2 root automatically. The app adds `/clara` or `/marcus` itself:
 
 ```text
 VITE_AUDIO_CDN_URL=https://audio.example.com
 ```
 
-For the current development R2 bucket, the local ignored `.env.local` uses the public `r2.dev` root. That URL is suitable for testing. Use a custom domain before production.
+For the current development R2 bucket, the public `r2.dev` root is `https://pub-4c15b628e34f47ceb1c2b1aa3c7e4bfd.r2.dev`. It is suitable for testing. Use a custom domain before production.
+
+### Required browser CORS policy
+
+In Cloudflare, open **R2 → wordloom-audiobooks → Settings → CORS Policy** and allow public browser reads. Use this policy:
+
+```json
+[
+  {
+    "AllowedOrigins": ["*"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["Range", "Content-Type"],
+    "ExposeHeaders": ["Accept-Ranges", "Content-Length", "Content-Range", "ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+This bucket contains public audio files. The policy permits browser reads and byte-range playback; it does not grant browser write access. Without CORS, a URL can return HTTP 200 in Terminal while browsers block it.
 
 Never put an R2 access key or secret in a Vite variable, source file, Git commit, or client bundle.
 

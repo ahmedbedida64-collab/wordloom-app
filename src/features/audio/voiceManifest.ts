@@ -79,6 +79,9 @@ export function getCdnVoiceAssetBaseUrl(
 
 const DEFAULT_BOOK_MANIFEST_FILE = 'books-manifest.json';
 const DEFAULT_VOCAB_MANIFEST_FILE = 'vocab-manifest.json';
+const DEFAULT_PUBLIC_AUDIO_CDN_URL =
+  'https://pub-4c15b628e34f47ceb1c2b1aa3c7e4bfd.r2.dev';
+const AUDIO_MANIFEST_TIMEOUT_MS = 10_000;
 
 let cachedBookManifest: BookAudioManifest | null = null;
 let cachedBookManifestBaseUrl: string | null = null;
@@ -88,9 +91,28 @@ let cachedVocabManifestBaseUrl: string | null = null;
 function readEnvBaseUrl(): string {
   try {
     const meta = import.meta as unknown as { env?: Record<string, string | undefined> };
-    return String(meta?.env?.VITE_AUDIO_CDN_URL || '').trim();
+    return String(meta?.env?.VITE_AUDIO_CDN_URL || DEFAULT_PUBLIC_AUDIO_CDN_URL).trim();
   } catch {
     return '';
+  }
+}
+
+async function fetchAudioManifestJson(url: string, signal?: AbortSignal): Promise<unknown | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), AUDIO_MANIFEST_TIMEOUT_MS);
+  const abortFromCaller = () => controller.abort();
+  signal?.addEventListener('abort', abortFromCaller, { once: true });
+
+  try {
+    if (signal?.aborted) controller.abort();
+    const response = await fetch(url, { signal: controller.signal, cache: 'no-cache' });
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', abortFromCaller);
   }
 }
 
@@ -298,19 +320,13 @@ export async function fetchBookAudioManifest(
   const url = resolveAudioAssetUrl(DEFAULT_BOOK_MANIFEST_FILE, status.baseUrl);
   if (!url) return null;
 
-  try {
-    const res = await fetch(url, { signal: options.signal, cache: 'no-cache' });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const manifest = validateBookAudioManifest(json);
-    if (manifest) {
-      cachedBookManifest = manifest;
-      cachedBookManifestBaseUrl = status.baseUrl;
-    }
-    return manifest;
-  } catch {
-    return null;
+  const json = await fetchAudioManifestJson(url, options.signal);
+  const manifest = validateBookAudioManifest(json);
+  if (manifest) {
+    cachedBookManifest = manifest;
+    cachedBookManifestBaseUrl = status.baseUrl;
   }
+  return manifest;
 }
 
 export async function fetchVocabAudioManifest(
@@ -325,19 +341,13 @@ export async function fetchVocabAudioManifest(
   const url = resolveAudioAssetUrl(DEFAULT_VOCAB_MANIFEST_FILE, status.baseUrl);
   if (!url) return null;
 
-  try {
-    const res = await fetch(url, { signal: options.signal, cache: 'no-cache' });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const manifest = validateVocabAudioManifest(json);
-    if (manifest) {
-      cachedVocabManifest = manifest;
-      cachedVocabManifestBaseUrl = status.baseUrl;
-    }
-    return manifest;
-  } catch {
-    return null;
+  const json = await fetchAudioManifestJson(url, options.signal);
+  const manifest = validateVocabAudioManifest(json);
+  if (manifest) {
+    cachedVocabManifest = manifest;
+    cachedVocabManifestBaseUrl = status.baseUrl;
   }
+  return manifest;
 }
 
 export function clearAudioManifestCaches(): void {
