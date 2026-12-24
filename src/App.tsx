@@ -1741,14 +1741,7 @@ function WordloomWorkspace({ startAsGuest = false }: { startAsGuest?: boolean })
 }
 
 export default function App() {
-  const [showDemo, setShowDemo] = useState(() => window.location.hash === '#app');
+  const showDemo = window.location.hash === '#app';
   if (showDemo) return <WordloomWorkspace startAsGuest />;
-  return (
-    <LandingPage
-      onTryDemo={() => {
-        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#app`);
-        setShowDemo(true);
-      }}
-    />
-  );
+  return <LandingPage />;
 }
