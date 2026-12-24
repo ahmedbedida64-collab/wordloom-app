@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowRight, BookOpen, Download, Headphones, LibraryBig, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, BookOpen, Bookmark, Download, Headphones, LibraryBig, Sparkles, Volume2, X } from 'lucide-react';
 import { publicPath } from '../utils/publicPath';
 
 interface InstallPromptEvent extends Event {
@@ -50,9 +50,6 @@ export function LandingPage() {
           <a href="#inside">Inside Wordloom</a>
           <a href="#choose">Get started</a>
         </nav>
-        <button className="landing-nav-install" type="button" onClick={install}>
-          <Download size={15} aria-hidden="true" /> Install Wordloom
-        </button>
       </header>
 
       <section className="landing-hero" aria-labelledby="landing-title">
@@ -60,7 +57,7 @@ export function LandingPage() {
           <p className="landing-eyebrow"><span className="landing-eyebrow-dot" /> A quieter way to grow through reading</p>
           <h1 id="landing-title">Step into a<br /><em>world of words.</em></h1>
           <p className="landing-lede">A thoughtful reading space for discovering stories, keeping the words you love, and making a little progress every day.</p>
-          <a className="landing-primary" href={DEMO_URL}>Get Wordloom <ArrowRight size={17} aria-hidden="true" /></a>
+          <a className="landing-primary" href="#choose">Get Wordloom <ArrowRight size={17} aria-hidden="true" /></a>
           <p className="landing-small-note">Free to explore · No account needed</p>
         </div>
 
@@ -83,17 +80,37 @@ export function LandingPage() {
             <div className="landing-depth-glow" />
             <div className="landing-depth-ring landing-depth-ring-one" />
             <div className="landing-depth-ring landing-depth-ring-two" />
-            <div className="landing-depth-book landing-depth-book-far"><img src={publicPath('assets/aistudio/paris-city-of-light_64fbc989.jpg')} alt="" /></div>
-            <div className="landing-depth-book landing-depth-book-near"><img src={publicPath('assets/aistudio/a-tale-of-two-cities_cf3a791b.jpg')} alt="" /></div>
-            <div className="landing-depth-mark">W</div>
+            <div className="landing-depth-object landing-depth-story">
+              <img src={publicPath('assets/aistudio/paris-city-of-light_64fbc989.jpg')} alt="" />
+              <div className="landing-depth-object-caption"><span><b>START WITH A STORY</b><small>Choose by level and topic</small></span><i>LEVEL B1</i></div>
+            </div>
+            <div className="landing-depth-object landing-depth-word">
+              <span className="landing-depth-object-label"><Bookmark size={12} /> VOCABULARY · SAVED</span>
+              <strong>unhurried</strong>
+              <span className="landing-depth-word-note">moving without rushing</span>
+              <span className="landing-depth-word-detail">Keep a useful word as you meet it, then find it here again.</span>
+            </div>
+            <div className="landing-depth-object landing-depth-review">
+              <span className="landing-depth-object-label"><Sparkles size={12} /> QUICK REVIEW · 1 OF 5</span>
+              <span className="landing-depth-review-question">Which word describes the street?</span>
+              <strong>“The street was quiet after the rain.”</strong>
+              <span className="landing-depth-review-options"><i>quiet</i><i>after</i><i>street</i></span>
+              <span className="landing-depth-review-note">Short practice brings saved words back to mind.</span>
+            </div>
+            <div className="landing-depth-object landing-depth-audio">
+              <span className="landing-depth-audio-icon"><Volume2 size={16} /></span>
+              <span><b>Listen as you read</b><small>Narration for selected stories</small></span>
+              <span className="landing-depth-audio-play">Ⅱ</span>
+              <span className="landing-depth-audio-line"><i /></span>
+            </div>
           </div>
           <div className="landing-descent-copy">
             <p className="landing-eyebrow">A reading space that opens up</p>
             <h2 id="descent-title">Go a little<br /><em>deeper.</em></h2>
-            <p>Move through stories at your own pace. Every page can lead to a new idea, a useful phrase, or a place you want to return to.</p>
+            <p>Choose a level-friendly story, keep useful words as you read, then return for a little practice. Selected stories also have narration when you want to listen along.</p>
             <a className="landing-inline-link" href="#inside">See what’s inside <ArrowDown size={15} aria-hidden="true" /></a>
           </div>
-          <span className="landing-descent-index" aria-hidden="true">01 / THE READING ROOM</span>
+          <span className="landing-descent-index" aria-hidden="true">01 / READ · KEEP · RETURN</span>
         </div>
       </section>
 
@@ -132,6 +149,11 @@ export function LandingPage() {
           <h2 id="app-paper-title">Stories first.<br /><em>Learning follows.</em></h2>
           <p>Wordloom brings level-friendly reading and language practice together in one quiet place. Choose a story, save useful words as you meet them, then return to those words with short review activities.</p>
           <p>Explore narration for selected books, make the reading space your own, or add books in TXT, Markdown, and EPUB formats. Your reading progress and saved words stay on this device.</p>
+          <div className="landing-paper-actions" aria-label="Choose how to get Wordloom">
+            <a className="landing-primary" href={DEMO_URL}>Try Wordloom in your browser <ArrowRight size={17} aria-hidden="true" /></a>
+            <button className="landing-paper-install" type="button" onClick={install}><Download size={15} aria-hidden="true" /> Install Wordloom</button>
+          </div>
+          <p className="landing-paper-note">Start in the browser, or install Wordloom on your device for an app-like shortcut.</p>
         </div>
       </section>
 
