@@ -97,7 +97,7 @@ export function BookDetailsDialog({
               <div className="book-entry-cover-fallback" aria-hidden="true">
                 <span>WORDLOOM EDITION</span>
                 <strong>{book.title}</strong>
-                <small>{book.author}</small>
+                {book.author && <small>{book.author}</small>}
               </div>
             )}
           </div>
@@ -105,7 +105,7 @@ export function BookDetailsDialog({
           <div className="book-entry-copy">
             <p className="book-entry-kicker">Book details</p>
             <h2 id="book-entry-title">{book.title}</h2>
-            <p className="book-entry-author">{book.author || 'Unknown author'}</p>
+            {book.author && <p className="book-entry-author">{book.author}</p>}
 
             <div className="book-entry-badges" aria-label="Book categories">
               <span>{book.level}</span>
@@ -113,7 +113,7 @@ export function BookDetailsDialog({
             </div>
 
             <p className="book-entry-description" id="book-entry-description">
-              {excerpt || `A ${book.topicLabel} selection at ${book.level} level.`}
+              {excerpt || `Explore ${book.topicLabel} at the ${book.level} level.`}
             </p>
 
             <dl className="book-entry-facts">
