@@ -48,7 +48,7 @@ VITE_AUDIO_CDN_URL=https://audio.example.com
 
 Only audiobook manifests and book files use this root. Popup word audio is served from the app's local `public/voice-assets/` directory and never falls back to the CDN. Keep R2 credentials out of Vite variables and Git. See [VOICE_SETUP.md](./VOICE_SETUP.md).
 
-For GitHub Pages, set the repository variable `WORDLOOM_AUDIO_CDN_URL` to the HTTPS custom domain connected to the R2 audiobook bucket. The deployment workflow rejects a missing value or an `r2.dev` host.
+For GitHub Pages, set the repository variable `WORDLOOM_AUDIO_CDN_URL` to the HTTPS custom domain connected to the R2 audiobook bucket. When it is unset, the app uses its built-in public R2 development host for preview; Cloudflare rate-limits that development URL, so configure a custom domain for regular use.
 
 ## Read next
 

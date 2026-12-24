@@ -31,16 +31,20 @@ jobs:
       - name: Type-check client
         run: npm run lint
 
-      - name: Require a production audiobook custom domain
+      - name: Validate optional audiobook CDN URL
         env:
           VITE_AUDIO_CDN_URL: ${{ vars.WORDLOOM_AUDIO_CDN_URL }}
         run: |
           node --input-type=module -e '
             const raw = process.env.VITE_AUDIO_CDN_URL?.trim() || "";
-            let host = "";
-            try { host = new URL(raw).hostname.toLowerCase(); } catch {}
-            if (!raw || !raw.startsWith("https://") || !host || host.endsWith(".r2.dev")) {
-              console.error("Set the GitHub repository variable WORDLOOM_AUDIO_CDN_URL to the HTTPS custom domain connected to the audiobook R2 bucket.");
+            if (!raw) {
+              console.log("No CDN variable set; use the app's built-in public R2 development host for preview.");
+              process.exit(0);
+            }
+            let validHttps = false;
+            try { validHttps = new URL(raw).protocol === "https:"; } catch {}
+            if (!validHttps) {
+              console.error("WORDLOOM_AUDIO_CDN_URL must be a valid HTTPS URL.");
               process.exit(1);
             }
           '
