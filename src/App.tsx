@@ -468,10 +468,10 @@ function renderShelfSectionHtml(
   `;
 }
 
-function WordloomWorkspace() {
+function WordloomWorkspace({ startAsGuest = false }: { startAsGuest?: boolean }) {
   const [activeView, setActiveView] = useState<ActiveView>('library-view');
   const [mood, setMood] = useState<WordloomMood>('white');
-  const [authOpen, setAuthOpen] = useState(() => !readAuthToken());
+  const [authOpen, setAuthOpen] = useState(() => !startAsGuest && !readAuthToken());
   const [authChecking, setAuthChecking] = useState(() => Boolean(readAuthToken()));
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const isStaticDeployment = import.meta.env.VITE_STATIC_DEPLOYMENT === 'true';
@@ -1742,7 +1742,7 @@ function WordloomWorkspace() {
 
 export default function App() {
   const [showDemo, setShowDemo] = useState(() => window.location.hash === '#app');
-  if (showDemo) return <WordloomWorkspace />;
+  if (showDemo) return <WordloomWorkspace startAsGuest />;
   return (
     <LandingPage
       onTryDemo={() => {
