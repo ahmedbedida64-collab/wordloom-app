@@ -38,7 +38,7 @@ jobs:
           node --input-type=module -e '
             const raw = process.env.VITE_AUDIO_CDN_URL?.trim() || "";
             if (!raw) {
-              console.log("No CDN variable set; use the app's built-in public R2 development host for preview.");
+              console.log("No CDN variable set; use the built-in public R2 development host for preview.");
               process.exit(0);
             }
             let validHttps = false;
