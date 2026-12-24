@@ -30,7 +30,7 @@ The bundled voice database is about 842 MB (803 MiB) in the initial app package.
 
 ## Current follow-up work
 
-1. Put the R2 audiobook host behind a production custom domain.
+1. **In progress:** Put the R2 audiobook host behind a production custom domain. GitHub Pages now requires the `WORDLOOM_AUDIO_CDN_URL` repository variable and rejects `r2.dev`; the Cloudflare bucket/domain connection and variable value still need to be supplied.
 2. Add browser journey, responsive, keyboard, and screen-reader coverage.
 3. Split `App.tsx` and `reviewGamesController.ts` only when a focused change justifies it.
 4. Resolve translation-provider parity before describing translation as one service.

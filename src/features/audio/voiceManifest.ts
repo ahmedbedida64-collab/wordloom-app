@@ -1,3 +1,5 @@
+import { publicPath } from '../../utils/publicPath';
+
 export type AudioVoiceKey = 'af_heart' | 'am_michael';
 
 export interface BookAudioEntry {
@@ -64,7 +66,7 @@ export interface AudioManifestStatus {
 }
 
 export function getLocalVoiceAssetBaseUrl(voice: AudioVoiceKey): string {
-  return voice === 'am_michael' ? '/voice-assets/marcus' : '/voice-assets/clara';
+  return publicPath(voice === 'am_michael' ? 'voice-assets/marcus' : 'voice-assets/clara');
 }
 
 export function getCdnVoiceAssetBaseUrl(

@@ -109,33 +109,6 @@ const MOOD_SURFACE: Record<
     border: 'border-white/12',
     accentBtn: 'bg-[#C8A86B] text-[#141416] hover:bg-[#D7B97E]',
   },
-  brown: {
-    shell: 'bg-[#2C2017] text-[#F4ECDF]',
-    paper: 'bg-[#36271C] text-[#F5EDE0] border-[#523C2B]',
-    chrome: 'bg-[#34261B]/90 border-[#D8C1A0]/15 text-[#F4ECDF]',
-    ink: 'text-[#F4ECDF]',
-    muted: 'text-[#C8B49B]',
-    border: 'border-[#D8C1A0]/18',
-    accentBtn: 'bg-[#C8A86B] text-[#241911] hover:bg-[#D7B97E]',
-  },
-  fern: {
-    shell: 'bg-[#16261E] text-[#ECF3EE]',
-    paper: 'bg-[#1C3026] text-[#ECF3EE] border-[#2F4F3F]',
-    chrome: 'bg-[#192B22]/90 border-[#D2E4D7]/15 text-[#ECF3EE]',
-    ink: 'text-[#ECF3EE]',
-    muted: 'text-[#A9C2B3]',
-    border: 'border-[#D2E4D7]/18',
-    accentBtn: 'bg-[#5E9778] text-[#0E1913] hover:bg-[#70AA8B]',
-  },
-  sky: {
-    shell: 'bg-[#EAF1F8] text-[#15202B]',
-    paper: 'bg-[#F8FBFE] text-[#17212B] border-[#C9D8E8]',
-    chrome: 'bg-white/85 border-[#1E3848]/12 text-[#15202B]',
-    ink: 'text-[#15202B]',
-    muted: 'text-[#4F6275]',
-    border: 'border-[#1E3848]/15',
-    accentBtn: 'bg-[#1E3848] text-white hover:bg-[#27485C]',
-  },
 };
 
 export const ReaderView: React.FC<ReaderViewProps> = ({

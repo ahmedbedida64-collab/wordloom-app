@@ -1,3 +1,5 @@
+import { publicPath } from './publicPath';
+
 export const COVER_PATTERN_IDS = [
   'frame-archival-mat',
   'frame-penguin-cloth',
@@ -50,10 +52,10 @@ export const DEFAULT_COVER_FRAME: CoverFrame = 'frame-modern-editorial';
 export type ThemeMood = 'white' | 'black' | 'brown' | 'fern' | 'sky';
 
 export const LEATHER_FRAME_ASSETS: Record<CoverFrame, string> = {
-  'frame-archival-mat': '/assets/aistudio/frames/frame-emerald-gold.png',
-  'frame-penguin-cloth': '/assets/aistudio/frames/frame-royal-blue-gold.png',
-  'frame-gallery-window': '/assets/aistudio/frames/frame-mahogany-gold.png',
-  'frame-modern-editorial': '/assets/aistudio/frames/frame-ebony-gold.png',
+  'frame-archival-mat': publicPath('assets/aistudio/frames/frame-emerald-gold.png'),
+  'frame-penguin-cloth': publicPath('assets/aistudio/frames/frame-royal-blue-gold.png'),
+  'frame-gallery-window': publicPath('assets/aistudio/frames/frame-mahogany-gold.png'),
+  'frame-modern-editorial': publicPath('assets/aistudio/frames/frame-ebony-gold.png'),
 };
 
 export const THEME_DEFAULT_LEATHER_FRAME: Record<Exclude<ThemeMood, 'white'>, CoverFrame> = {

@@ -23868,6 +23868,12 @@
       margin-top: 8px !important;
     }
 
+    body #settings-view #theme-toggle-root > button {
+      border-radius: 999px !important;
+      overflow: hidden !important;
+      transform-origin: center !important;
+    }
+
     /* Chip sizing only — active-chip colours are left to the R3 rule above. */
     body #settings-view .mood-chip-btn {
       min-height: 44px !important;
@@ -24019,8 +24025,8 @@
     }
 
     /* ==========================================================================
-       WORDLOOM 5-THEME OVERRIDE LAYER (FINAL CASCADE WINNER)
-       Canonical moods: white (default) | black | brown | fern | sky
+       WORDLOOM TWO-THEME OVERRIDE LAYER (FINAL CASCADE WINNER)
+       Canonical moods: white (default) | black
        Theme tokens are static and do not drive background motion.
        ========================================================================== */
 
@@ -24084,97 +24090,6 @@
       --wl-mood-wash-1: #0E0F12;
       --wl-mood-wash-2: #0E0F12;
     }
-
-    html:has(body.mood-brown),
-    body.mood-brown,
-    body.mood-brown #library-view,
-    body.mood-brown #vocabulary-view,
-    body.mood-brown #settings-view,
-    body.mood-brown #custom-book-view,
-    #library-view[data-mood='brown'],
-    #vocabulary-view[data-mood='brown'],
-    #settings-view[data-mood='brown'],
-    #custom-book-view[data-mood='brown'] {
-      --lib-bg: #211712;
-      --lib-surface: rgba(45, 32, 25, 0.84);
-      --lib-surface-border: rgba(245, 224, 206, 0.12);
-      --lib-ink: #F7EFE8;
-      --lib-ink-muted: #C4B0A2;
-      --lib-accent: #D79A5E;
-      --lib-accent-ink: #1F1510;
-
-
-      --ink: #F7EFE8;
-      --muted: #C4B0A2;
-      --paper: #2D2019;
-      --line: rgba(245, 224, 206, 0.14);
-      --wl-accent: #D79A5E;
-      --wl-accent-dark: #F7EFE8;
-      --wl-mood-canvas: #211712;
-      --wl-mood-wash-1: #211712;
-      --wl-mood-wash-2: #211712;
-    }
-
-    html:has(body.mood-fern),
-    body.mood-fern,
-    body.mood-fern #library-view,
-    body.mood-fern #vocabulary-view,
-    body.mood-fern #settings-view,
-    body.mood-fern #custom-book-view,
-    #library-view[data-mood='fern'],
-    #vocabulary-view[data-mood='fern'],
-    #settings-view[data-mood='fern'],
-    #custom-book-view[data-mood='fern'] {
-      --lib-bg: #132018;
-      --lib-surface: rgba(25, 42, 32, 0.84);
-      --lib-surface-border: rgba(218, 240, 224, 0.12);
-      --lib-ink: #EFF6F1;
-      --lib-ink-muted: #A5BEB0;
-      --lib-accent: #69AD86;
-      --lib-accent-ink: #0F1A13;
-
-
-      --ink: #EFF6F1;
-      --muted: #A5BEB0;
-      --paper: #192A20;
-      --line: rgba(218, 240, 224, 0.14);
-      --wl-accent: #69AD86;
-      --wl-accent-dark: #EFF6F1;
-      --wl-mood-canvas: #132018;
-      --wl-mood-wash-1: #132018;
-      --wl-mood-wash-2: #132018;
-    }
-
-    html:has(body.mood-sky),
-    body.mood-sky,
-    body.mood-sky #library-view,
-    body.mood-sky #vocabulary-view,
-    body.mood-sky #settings-view,
-    body.mood-sky #custom-book-view,
-    #library-view[data-mood='sky'],
-    #vocabulary-view[data-mood='sky'],
-    #settings-view[data-mood='sky'],
-    #custom-book-view[data-mood='sky'] {
-      --lib-bg: #EDF5FB;
-      --lib-surface: rgba(250, 253, 255, 0.85);
-      --lib-surface-border: rgba(24, 68, 108, 0.11);
-      --lib-ink: #132230;
-      --lib-ink-muted: #4E677D;
-      --lib-accent: #236CA8;
-      --lib-accent-ink: #F8FCFF;
-
-
-      --ink: #132230;
-      --muted: #4E677D;
-      --paper: #FAFDFE;
-      --line: rgba(24, 68, 108, 0.12);
-      --wl-accent: #236CA8;
-      --wl-accent-dark: #132230;
-      --wl-mood-canvas: #EDF5FB;
-      --wl-mood-wash-1: #EDF5FB;
-      --wl-mood-wash-2: #EDF5FB;
-    }
-
 
     html,
     body,
@@ -28189,38 +28104,7 @@
 
               <div class="settings-mood-block" style="border-top: none !important; padding-top: 0 !important;">
                 <span class="field-title settings-mood-title">Theme</span>
-                <div class="mood-pill-grid settings-mood-grid">
-                  <button type="button" class="mood-chip-btn active" aria-pressed="true"
-                    onclick="applyColorMood('white'); showToast('Theme: White');">
-                    <span class="mood-dot"
-                      style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #F8F8F6; border: 1px solid rgba(24, 24, 27, 0.28); margin-right: 4px;"></span>
-                    White
-                  </button>
-                  <button type="button" class="mood-chip-btn" aria-pressed="false"
-                    onclick="applyColorMood('black'); showToast('Theme: Black');">
-                    <span class="mood-dot"
-                      style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #0E0F12; border: 1px solid rgba(255, 255, 255, 0.25); margin-right: 4px;"></span>
-                    Black
-                  </button>
-                  <button type="button" class="mood-chip-btn" aria-pressed="false"
-                    onclick="applyColorMood('brown'); showToast('Theme: Brown');">
-                    <span class="mood-dot"
-                      style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #D79A5E; border: 1px solid #211712; margin-right: 4px;"></span>
-                    Brown
-                  </button>
-                  <button type="button" class="mood-chip-btn" aria-pressed="false"
-                    onclick="applyColorMood('fern'); showToast('Theme: Fern');">
-                    <span class="mood-dot"
-                      style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #69AD86; border: 1px solid #132018; margin-right: 4px;"></span>
-                    Fern
-                  </button>
-                  <button type="button" class="mood-chip-btn" aria-pressed="false"
-                    onclick="applyColorMood('sky'); showToast('Theme: Sky');">
-                    <span class="mood-dot"
-                      style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #236CA8; margin-right: 4px;"></span>
-                    Sky
-                  </button>
-                </div>
+                <div id="theme-toggle-root" class="settings-mood-grid" aria-live="polite"></div>
               </div>
 
 
@@ -29687,16 +29571,13 @@
       });
     }
     function applyColorMood(mood) {
-      const validMoods = ['white', 'black', 'brown', 'fern', 'sky'];
-      const legacyAlias = { amber: 'brown', purple: 'white', coral: 'white', starlight: 'white' };
+      const validMoods = ['white', 'black'];
+      const legacyAlias = { amber: 'white', brown: 'white', fern: 'white', sky: 'white', purple: 'white', coral: 'white', starlight: 'white' };
       const normalizedMood = legacyAlias[mood] || mood;
       const selectedMood = validMoods.includes(normalizedMood) ? normalizedMood : 'white';
       const themeColors = {
         white: '#F8F8F6',
         black: '#0E0F12',
-        brown: '#211712',
-        fern: '#132018',
-        sky: '#EDF5FB'
       };
       document.body.classList.remove(
         'theme-dark',
@@ -29704,6 +29585,9 @@
         'mood-coral',
         'mood-amber',
         'mood-starlight',
+        'mood-brown',
+        'mood-fern',
+        'mood-sky',
         ...validMoods.map(m => `mood-${m}`)
       );
       document.body.classList.add(`mood-${selectedMood}`);

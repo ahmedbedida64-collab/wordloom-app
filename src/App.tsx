@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import { Download } from 'lucide-react';
+import { AuthGate } from './components/AuthGate';
+import { AnimatedThemeToggler } from './components/AnimatedThemeToggler';
 import { ReaderView } from './components/ReaderView';
 import { DictionaryPopup } from './components/DictionaryPopup';
 import { getSharedUserDataRepository } from './storage/localUserDataRepository';
@@ -20,6 +23,9 @@ import {
   normalizeCoverFrame,
   resolveCoverAppearance,
 } from './utils/coverFrames';
+import { publicPath } from './utils/publicPath';
+import { WordloomApiClient, type AuthUser } from './api/wordloomApi';
+import { readAuthToken, restoreAuthSession } from './api/authSession';
 import {
   extractUniquePageWords,
 } from './utils/reviewGames';
@@ -41,7 +47,7 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-const MOODS: readonly WordloomMood[] = ['white', 'black', 'brown', 'fern', 'sky'];
+const MOODS: readonly WordloomMood[] = ['white', 'black'];
 
 const ALL_VIEW_IDS: readonly string[] = [
   'library-view',
@@ -400,7 +406,7 @@ function renderBookCardHtml(book: PreviewBook): string {
   const safeAuthor = escapeHtml(book.author);
   const safeImprint = safeAuthor || escapeHtml(book.topicLabel);
   const coverSrc = book.coverFile
-    ? `/assets/aistudio/${encodeURIComponent(book.coverFile)}`
+    ? publicPath(`assets/aistudio/${encodeURIComponent(book.coverFile)}`)
     : book.coverDataUrl && /^data:image\//i.test(book.coverDataUrl)
       ? escapeHtml(book.coverDataUrl)
       : '';
@@ -471,6 +477,10 @@ function renderShelfSectionHtml(title: string, books: readonly PreviewBook[]): s
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('library-view');
   const [mood, setMood] = useState<WordloomMood>('white');
+  const [authOpen, setAuthOpen] = useState(() => !readAuthToken());
+  const [authChecking, setAuthChecking] = useState(() => Boolean(readAuthToken()));
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const isStaticDeployment = import.meta.env.VITE_STATIC_DEPLOYMENT === 'true';
   const [frameReady, setFrameReady] = useState(false);
   const [readerState, setReaderState] = useState<{
     book: PreviewBook;
@@ -483,17 +493,45 @@ export default function App() {
   );
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const authApiRef = useRef<WordloomApiClient | null>(null);
+  if (!authApiRef.current) authApiRef.current = new WordloomApiClient();
+  const authApi = authApiRef.current;
+  const themeToggleRootRef = useRef<Root | null>(null);
   const readerRequestRef = useRef(0);
   const readerBookRef = useRef<PreviewBook | null>(null);
   const previewBooksRef = useRef<PreviewBook[]>(INITIAL_PREVIEW_BOOKS.map((b) => ({ ...b })));
   const bookChaptersCacheRef = useRef<Map<string, BookChapterData[]>>(new Map());
   const customCoverUrlRef = useRef<string | null>(null);
   const customCoverDataUrlRef = useRef<string | null>(null);
+  const customCoverReadRef = useRef<Promise<string | null>>(Promise.resolve(null));
   const activeViewRef = useRef<ActiveView>(activeView);
   activeViewRef.current = activeView;
   const prevSyncedViewRef = useRef<ActiveView>(activeView);
   const reviewControllerRef = useRef<ReviewGamesControllerHandle | null>(null);
   const unsubControllerRef = useRef<Array<() => void>>([]);
+
+  useEffect(() => {
+    if (!readAuthToken()) {
+      setAuthChecking(false);
+      return;
+    }
+    let active = true;
+    void restoreAuthSession(authApi)
+      .then((user) => {
+        if (!active) return;
+        setAuthUser(user);
+        setAuthOpen(!user);
+      })
+      .catch(() => {
+        if (active) setAuthOpen(true);
+      })
+      .finally(() => {
+        if (active) setAuthChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authApi]);
 
   const syncIframeState = useCallback(
     (targetView: ActiveView, targetMood: WordloomMood) => {
@@ -528,6 +566,18 @@ export default function App() {
     );
     doc.body.classList.add(`mood-${targetMood}`);
     doc.body.dataset.mood = targetMood;
+    themeToggleRootRef.current?.render(
+      <AnimatedThemeToggler
+        mood={targetMood}
+        onChange={(nextMood) => {
+          const win = iframe.contentWindow as
+            | (Window & { applyColorMood?: (value: string) => void })
+            | null;
+          win?.applyColorMood?.(nextMood);
+          setMood(nextMood);
+        }}
+      />
+    );
 
     (['library-view', 'vocabulary-view', 'settings-view', 'custom-book-view'] as const).forEach(
       (id) => {
@@ -562,13 +612,6 @@ export default function App() {
     if (targetView === 'vocabulary-view') {
       reviewControllerRef.current?.refreshReviewHub();
     }
-
-    doc.querySelectorAll('.mood-chip-btn').forEach((btn) => {
-      const onclickAttr = btn.getAttribute('onclick') || '';
-      const isMatch = onclickAttr.includes(`'${targetMood}'`);
-      btn.classList.toggle('active', isMatch);
-      btn.setAttribute('aria-pressed', String(isMatch));
-    });
 
     const dockTarget: HostView =
       targetView === 'reading-view'
@@ -624,7 +667,7 @@ export default function App() {
       if (!chapters) {
         if (found.jsonFile) {
           try {
-            const res = await fetch(`/assets/aistudio/${encodeURIComponent(found.jsonFile)}`);
+            const res = await fetch(publicPath(`assets/aistudio/${encodeURIComponent(found.jsonFile)}`));
             if (res.ok) {
               const payload = await res.json();
               if (Array.isArray(payload?.chapters) && payload.chapters.length > 0) {
@@ -692,11 +735,45 @@ export default function App() {
       showView?: (v: string) => void;
     }) | null;
 
+    let savedMood: string | null = null;
+    try {
+      savedMood = iframe.contentWindow?.localStorage.getItem('wordloom-mood') ?? null;
+    } catch {
+      // Keep the default when browser storage is unavailable.
+    }
+    const initialMood: WordloomMood =
+      savedMood === 'black' || (!savedMood && doc.body.dataset.mood === 'black') ? 'black' : 'white';
+    setMood(initialMood);
+    try {
+      iframe.contentWindow?.localStorage.setItem('wordloom-mood', initialMood);
+    } catch {
+      // Theme selection still works for this session when storage is unavailable.
+    }
+
+    const themeToggleMount = doc.getElementById('theme-toggle-root');
+    if (themeToggleMount) {
+      themeToggleRootRef.current?.unmount();
+      themeToggleRootRef.current = createRoot(themeToggleMount);
+      themeToggleRootRef.current.render(
+        <AnimatedThemeToggler
+          mood={initialMood}
+          onChange={(nextMood) => {
+            win?.applyColorMood?.(nextMood);
+            setMood(nextMood);
+          }}
+        />
+      );
+    }
+
     if (win) {
       if (typeof win.applyColorMood !== 'function') {
         win.applyColorMood = (m: string) => {
-          if (MOODS.includes(m as WordloomMood)) {
-            setMood(m as WordloomMood);
+          const nextMood: WordloomMood = MOODS.includes(m as WordloomMood) ? (m as WordloomMood) : 'white';
+          setMood(nextMood);
+          try {
+            win.localStorage.setItem('wordloom-mood', nextMood);
+          } catch {
+            // Theme selection still works for this session when storage is unavailable.
           }
         };
       }
@@ -879,7 +956,7 @@ export default function App() {
         }
       }
 
-      fetch('/assets/aistudio/catalog-local-generated.json')
+      fetch(publicPath('assets/aistudio/catalog-local-generated.json'))
         .then((res) => (res.ok ? res.json() : null))
         .then((items) => {
           if (!Array.isArray(items) || items.length === 0) return;
@@ -1073,21 +1150,6 @@ export default function App() {
       ];
     }
 
-    // Settings theme chip choices inside #settings-view
-    doc.querySelectorAll('.mood-chip-btn').forEach((btn) => {
-      const htmlBtn = btn as HTMLElement;
-      if (htmlBtn.dataset.previewBound === '1') return;
-      htmlBtn.dataset.previewBound = '1';
-      htmlBtn.addEventListener('click', () => {
-        const onclickAttr = htmlBtn.getAttribute('onclick') || '';
-        const match = onclickAttr.match(/applyColorMood\('([^']+)'\)/);
-        const nextMood = match?.[1] as WordloomMood | undefined;
-        if (nextMood && MOODS.includes(nextMood)) {
-          setMood(nextMood);
-        }
-      });
-    });
-
     // Back-to-library buttons inside Reader, Settings & Custom Books (skip #review-back-btn which exits to Review Hub)
     doc.querySelectorAll('.back-link').forEach((btn) => {
       const htmlBtn = btn as HTMLElement;
@@ -1114,6 +1176,25 @@ export default function App() {
       if (tab.dataset.previewBound === '1') return;
       tab.dataset.previewBound = '1';
       tab.addEventListener('click', () => activateCustomTab(tab));
+      tab.addEventListener('keydown', (event) => {
+        const keyboardEvent = event as KeyboardEvent;
+        const currentIndex = customTabs.indexOf(tab);
+        const nextIndex =
+          keyboardEvent.key === 'ArrowRight'
+            ? (currentIndex + 1) % customTabs.length
+            : keyboardEvent.key === 'ArrowLeft'
+              ? (currentIndex - 1 + customTabs.length) % customTabs.length
+              : keyboardEvent.key === 'Home'
+                ? 0
+                : keyboardEvent.key === 'End'
+                  ? customTabs.length - 1
+                  : -1;
+        if (nextIndex < 0) return;
+        keyboardEvent.preventDefault();
+        const nextTab = customTabs[nextIndex];
+        nextTab.focus();
+        activateCustomTab(nextTab);
+      });
     });
 
     const writeToggle = doc.getElementById('write-book-toggle') as HTMLElement | null;
@@ -1133,14 +1214,16 @@ export default function App() {
     }
     if (writeForm && writeForm.dataset.previewBound !== '1') {
       writeForm.dataset.previewBound = '1';
-      writeForm.addEventListener('submit', (e) => {
+      writeForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const titleInput = doc.getElementById('write-book-name') as HTMLInputElement | null;
         const authorInput = doc.getElementById('write-book-author') as HTMLInputElement | null;
-        const bodyInput = doc.getElementById('write-book-body') as HTMLTextAreaElement | null;
+        const bodyInput = doc.getElementById('write-book-story') as HTMLTextAreaElement | null;
         const title = titleInput?.value.trim() || 'Untitled Edition';
         const author = authorInput?.value.trim() || 'Personal Studio';
         const rawBody = bodyInput?.value.trim() || '';
+        const coverRead = customCoverReadRef.current;
+        const coverDataUrl = await coverRead;
         const pages = paginateCustomText(rawBody);
         const wordCount = rawBody.split(/\s+/).filter(Boolean).length;
         const id = `custom-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}-${Date.now().toString(36)}`;
@@ -1148,7 +1231,7 @@ export default function App() {
 
         const createdBook: PreviewBook = {
           id,
-          coverDataUrl: customCoverDataUrlRef.current,
+          coverDataUrl,
           title,
           author,
           level: 'B1',
@@ -1182,6 +1265,7 @@ export default function App() {
 
         writeForm.reset();
         customCoverDataUrlRef.current = null;
+        customCoverReadRef.current = Promise.resolve(null);
         if (customCoverUrlRef.current) {
           URL.revokeObjectURL(customCoverUrlRef.current);
           customCoverUrlRef.current = null;
@@ -1191,6 +1275,9 @@ export default function App() {
           coverImg.removeAttribute('src');
           coverImg.classList.add('hidden');
         }
+        const coverStatus = doc.getElementById('custom-book-cover-status');
+        if (coverStatus) coverStatus.textContent = 'No cover selected';
+        if (coverBtn) coverBtn.textContent = 'Add a cover';
         writeForm.hidden = true;
         if (writeToggle) {
           writeToggle.setAttribute('aria-expanded', 'false');
@@ -1225,12 +1312,14 @@ export default function App() {
         if (!file) return;
         if (!/^image\/(?:jpeg|png|webp)$/.test(file.type)) {
           customCoverDataUrlRef.current = null;
+          customCoverReadRef.current = Promise.resolve(null);
           win?.showToast?.('Choose a JPG, PNG, or WebP cover.');
           coverInput.value = '';
           return;
         }
         if (coverPreview) {
           customCoverDataUrlRef.current = null;
+          customCoverReadRef.current = Promise.resolve(null);
           if (customCoverUrlRef.current) {
             URL.revokeObjectURL(customCoverUrlRef.current);
           }
@@ -1238,17 +1327,28 @@ export default function App() {
           customCoverUrlRef.current = url;
           coverPreview.src = url;
           coverPreview.classList.remove('hidden');
+          const coverStatus = doc.getElementById('custom-book-cover-status');
+          if (coverStatus) {
+            coverStatus.textContent = file.size <= 350_000
+              ? `${file.name} · ready to save`
+              : `${file.name} · preview only (over 350 KB)`;
+          }
+          coverBtn.textContent = 'Change cover';
 
           if (file.size <= 350_000) {
             const reader = new FileReader();
             const objectUrl = url;
-            reader.onload = () => {
-              if (customCoverUrlRef.current === objectUrl && typeof reader.result === 'string') {
-                customCoverDataUrlRef.current = reader.result;
-              }
-            };
+            customCoverReadRef.current = new Promise((resolve) => {
+              reader.onload = () => {
+                const dataUrl = typeof reader.result === 'string' ? reader.result : null;
+                if (customCoverUrlRef.current === objectUrl) customCoverDataUrlRef.current = dataUrl;
+                resolve(dataUrl);
+              };
+              reader.onerror = () => resolve(null);
+            });
             reader.readAsDataURL(file);
           } else {
+            customCoverReadRef.current = Promise.resolve(null);
             win?.showToast?.('This cover is shown in preview but is too large to save with the book.');
           }
         }
@@ -1267,13 +1367,14 @@ export default function App() {
         const importButton = importBtn as HTMLButtonElement;
         const coverButton = doc.getElementById('custom-book-cover-button') as HTMLButtonElement | null;
         const coverInput = doc.getElementById('custom-book-cover-input') as HTMLInputElement | null;
-        const coverForImport = customCoverDataUrlRef.current;
+        const coverRead = customCoverReadRef.current;
         importButton.disabled = true;
         pdfInput.disabled = true;
         if (coverButton) coverButton.disabled = true;
         if (coverInput) coverInput.disabled = true;
         try {
           win?.showToast?.(`Reading "${file.name}"…`);
+          const coverForImport = await coverRead;
           const imported = await parseImportedBookFile(file);
           const pages = paginateImportedParagraphs(imported.paragraphs);
           if (pages.length === 0) throw new Error('No readable text was found in that file.');
@@ -1316,6 +1417,7 @@ export default function App() {
 
           doc.getElementById('book-grid')?.dispatchEvent(new CustomEvent('wordloom:refresh-shelves'));
           customCoverDataUrlRef.current = null;
+          customCoverReadRef.current = Promise.resolve(null);
           if (customCoverUrlRef.current) {
             URL.revokeObjectURL(customCoverUrlRef.current);
             customCoverUrlRef.current = null;
@@ -1323,6 +1425,9 @@ export default function App() {
           const coverPreview = doc.getElementById('custom-book-cover-preview') as HTMLImageElement | null;
           coverPreview?.removeAttribute('src');
           coverPreview?.classList.add('hidden');
+          const coverStatus = doc.getElementById('custom-book-cover-status');
+          if (coverStatus) coverStatus.textContent = 'No cover selected';
+          if (coverButton) coverButton.textContent = 'Add a cover';
           win?.showToast?.(`Imported "${title}" to your shelf`);
           void openPreviewReader(id, 0);
         } catch (error) {
@@ -1503,6 +1608,8 @@ export default function App() {
 
   useEffect(() => {
     return () => {
+      themeToggleRootRef.current?.unmount();
+      themeToggleRootRef.current = null;
       for (const unsub of unsubControllerRef.current) unsub();
       unsubControllerRef.current = [];
       if (customCoverUrlRef.current) {
@@ -1516,7 +1623,7 @@ export default function App() {
       <iframe
         ref={iframeRef}
         title="Wordloom"
-        src="/assets/aistudio/index_bc43a451.html"
+        src={publicPath('assets/aistudio/index_bc43a451.html')}
         onLoad={handleHostLoad}
         className="w-full h-full border-0 block"
       />
@@ -1557,7 +1664,7 @@ export default function App() {
         }}
       />
 
-      {activeView !== 'reading-view' && (
+      {!isStaticDeployment && activeView !== 'reading-view' && (
         <div className="fixed z-50 flex items-center gap-1.5 sm:gap-2 max-w-[calc(100vw-16px)] md:top-auto md:right-auto md:bottom-4 md:left-4 top-2 right-2.5">
           <a
             href="/api/download-workflow"
@@ -1571,7 +1678,7 @@ export default function App() {
             <span className="hidden md:inline">Download Full Workflow (.zip)</span>
           </a>
           <a
-            href="/assets/aistudio/index_bc43a451.html"
+            href={publicPath('assets/aistudio/index_bc43a451.html')}
             download="index.html"
             aria-label="Download index.html"
             className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-black/15 bg-white/85 text-zinc-900 shadow-sm backdrop-blur-md hover:bg-white transition-colors whitespace-nowrap"
@@ -1580,7 +1687,7 @@ export default function App() {
             <span>index.html</span>
           </a>
           <a
-            href="/assets/aistudio/sw_e7e078bf.js"
+            href={publicPath('assets/aistudio/sw_e7e078bf.js')}
             download="sw.js"
             aria-label="Download sw.js"
             className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-black/15 bg-white/85 text-zinc-900 shadow-sm backdrop-blur-md hover:bg-white transition-colors whitespace-nowrap"
@@ -1590,6 +1697,28 @@ export default function App() {
           </a>
         </div>
       )}
+
+      <AuthGate
+        open={authOpen}
+        checkingSession={authChecking}
+        user={authUser}
+        mood={mood}
+        api={authApi}
+        onMoodChange={(nextMood) => {
+          setMood(nextMood);
+          const win = iframeRef.current?.contentWindow as
+            | (Window & { applyColorMood?: (value: string) => void })
+            | null;
+          win?.applyColorMood?.(nextMood);
+        }}
+        onContinueAsGuest={() => setAuthOpen(false)}
+        onAuthenticated={(user) => {
+          setAuthUser(user);
+          setAuthOpen(false);
+        }}
+        onSignedOut={() => setAuthUser(null)}
+        onOpen={() => setAuthOpen(true)}
+      />
     </div>
   );
 }

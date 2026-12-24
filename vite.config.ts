@@ -7,6 +7,7 @@ import { defineConfig } from 'vite';
 export default defineConfig(() => {
   const rootDir = import.meta.dirname;
   return {
+    base: process.env.VITE_BASE_PATH || '/',
     plugins: [
       react(),
       tailwindcss(),

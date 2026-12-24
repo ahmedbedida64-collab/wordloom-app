@@ -58,6 +58,14 @@
     {
       "decision": "Use a compact reader audio strip with a clear narrator/source label and an accessible download progress bar; preserve Wordloom's existing playback and cache logic.",
       "source": "User-approved 21st.dev UI direction, December 2026"
+    },
+    {
+      "decision": "Use the 21st.dev Animated Theme Toggler pattern in Appearance settings: an animated sun/moon control for the existing persisted White and Black moods.",
+      "source": "User-selected 21st.dev component, December 2026"
+    },
+    {
+      "decision": "Rebuild account entry as a responsive, two-panel reading welcome screen with email sign-in, account creation, password visibility, clear pending/error feedback, guest entry, and a tab-scoped account status control. Keep the existing Fraunces and Plus Jakarta Sans fonts and White/Black mood tokens.",
+      "source": "User request, December 2026; informed by 21st.dev split auth and server-error handling patterns and Dribbble reading-app onboarding references"
     }
   ],
   "evidence": [
