@@ -5,6 +5,7 @@ import { AuthGate } from './components/AuthGate';
 import { AnimatedThemeToggler } from './components/AnimatedThemeToggler';
 import { ReaderView } from './components/ReaderView';
 import { DictionaryPopup } from './components/DictionaryPopup';
+import { BookDetailsDialog } from './components/BookDetailsDialog';
 import { getSharedUserDataRepository } from './storage/localUserDataRepository';
 import {
   type BookChapterData,
@@ -386,7 +387,7 @@ const INITIAL_PREVIEW_BOOKS: readonly PreviewBook[] = [
   },
 ];
 
-function renderBookCardHtml(book: PreviewBook): string {
+function renderBookCardHtml(book: PreviewBook, compactCover = false): string {
   const levelClass = `level-${book.level.toLowerCase()}`;
   const appearance = resolveCoverAppearance({
     id: book.id,
@@ -395,7 +396,10 @@ function renderBookCardHtml(book: PreviewBook): string {
     accent: book.accent,
     foil: book.foil,
   });
-  const ornamentHtml = getOrnamentHtml(appearance.frame, book.id);
+  const ornamentHtml = compactCover ? '' : getOrnamentHtml(appearance.frame, book.id);
+  const ornamentLayer = compactCover
+    ? ''
+    : `<div class="cover-frame-ornament" aria-hidden="true">${ornamentHtml}</div>`;
   const progressBar =
     book.progress > 0
       ? `<div class="cover-progress-track" aria-hidden="true"><span class="cover-progress-fill" style="width:${book.progress}%"></span></div>`
@@ -418,16 +422,17 @@ function renderBookCardHtml(book: PreviewBook): string {
   return `
     <article class="mini-book" data-book-id="${escapeHtml(book.id)}" title="${safeTitle}">
       <div
-        class="mini-cover book-cover-frame ${appearance.frame} ewa-variant-${book.variant}"
+        class="mini-cover book-cover-frame ${appearance.frame} ewa-variant-${book.variant}${compactCover ? ' compact-cover' : ''}"
         role="button"
         tabindex="0"
-        data-read-book="${escapeHtml(book.id)}"
-        aria-label="Read ${safeTitle}"
+        data-open-book="${escapeHtml(book.id)}"
+        aria-haspopup="dialog"
+        aria-label="Open details for ${safeTitle}"
         style="${styleVars}"
       >
         ${coverImgHtml}
         <div class="cover-art" aria-hidden="true"></div>
-        <div class="cover-frame-ornament" aria-hidden="true">${ornamentHtml}</div>
+        ${ornamentLayer}
         <div class="cover-overlay">
           <div class="cover-top-badges">
             <span class="difficulty-badge ${levelClass}">${book.level}</span>
@@ -440,27 +445,15 @@ function renderBookCardHtml(book: PreviewBook): string {
         </div>
         ${progressBar}
       </div>
-      <div class="mini-info">
-        <h3 class="sr-only">${safeTitle}</h3>
-        <p class="book-facts">${escapeHtml(book.topicLabel)} · ${escapeHtml(book.readTime)}</p>
-        <div class="mini-book-actions">
-          <button type="button" class="small-read-button" data-read-book="${escapeHtml(book.id)}">${
-            book.progress > 0 && book.progress < 100 ? 'Continue' : 'Read'
-          }</button>
-          <button
-            type="button"
-            class="cover-favorite-button${book.isFavorite ? ' active' : ''}"
-            data-favorite-book="${escapeHtml(book.id)}"
-            aria-pressed="${book.isFavorite}"
-            aria-label="${book.isFavorite ? 'Remove from favorites' : 'Add to favorites'}"
-          >${book.isFavorite ? '♥' : '♡'}</button>
-        </div>
-      </div>
     </article>
   `;
 }
 
-function renderShelfSectionHtml(title: string, books: readonly PreviewBook[]): string {
+function renderShelfSectionHtml(
+  title: string,
+  books: readonly PreviewBook[],
+  compactCovers = false
+): string {
   return `
     <section class="library-shelf">
       <div class="shelf-heading">
@@ -468,7 +461,7 @@ function renderShelfSectionHtml(title: string, books: readonly PreviewBook[]): s
         <span class="shelf-count">${books.length} ${books.length === 1 ? 'edition' : 'editions'}</span>
       </div>
       <div class="shelf-track">
-        ${books.map(renderBookCardHtml).join('')}
+        ${books.map((book) => renderBookCardHtml(book, compactCovers)).join('')}
       </div>
     </section>
   `;
@@ -488,6 +481,7 @@ export default function App() {
     pageIndex: number;
     loading: boolean;
   } | null>(null);
+  const [selectedBook, setSelectedBook] = useState<PreviewBook | null>(null);
   const [dictionarySnapshot, setDictionarySnapshot] = useState<DictionaryLookupSnapshot | null>(
     null
   );
@@ -857,6 +851,7 @@ export default function App() {
 
       const renderPreviewShelves = () => {
         const q = filterState.query.trim().toLowerCase();
+        const compactCovers = doc.defaultView?.matchMedia('(max-width: 700px)').matches ?? false;
         const filtered = previewBooksRef.current.filter((book) => {
           if (filterState.level !== 'all' && book.level !== filterState.level) return false;
           if (filterState.size !== 'all' && book.size !== filterState.size) return false;
@@ -902,13 +897,13 @@ export default function App() {
             for (const shelf of topicShelves) {
               const shelfBooks = filtered.filter((b) => b.topic === shelf.key);
               if (shelfBooks.length > 0) {
-                shelvesHtml.push(renderShelfSectionHtml(shelf.title, shelfBooks));
+                shelvesHtml.push(renderShelfSectionHtml(shelf.title, shelfBooks, compactCovers));
               }
             }
             const knownKeys = new Set(topicShelves.map((s) => s.key));
             const otherBooks = filtered.filter((b) => !knownKeys.has(b.topic));
             if (otherBooks.length > 0) {
-              shelvesHtml.push(renderShelfSectionHtml('More Editions', otherBooks));
+              shelvesHtml.push(renderShelfSectionHtml('More Editions', otherBooks, compactCovers));
             }
             bookGrid.innerHTML = shelvesHtml.join('');
           } else {
@@ -928,7 +923,7 @@ export default function App() {
               filterState.tab !== 'all' && filterState.topic !== 'all'
                 ? `${baseTitle} · ${topicTitleMap[filterState.topic] || filterState.topic}`
                 : baseTitle;
-            bookGrid.innerHTML = renderShelfSectionHtml(shelfTitle, filtered);
+            bookGrid.innerHTML = renderShelfSectionHtml(shelfTitle, filtered, compactCovers);
           }
         }
 
@@ -1019,28 +1014,21 @@ export default function App() {
         const target = event.target as Element | null;
         if (!target) return;
 
-        const favBtn = target.closest('[data-favorite-book]') as HTMLElement | null;
-        if (favBtn) {
-          const id = favBtn.dataset.favoriteBook || '';
+        const openEl = target.closest('[data-open-book]') as HTMLElement | null;
+        if (openEl) {
+          const id = openEl.dataset.openBook || '';
           const match = previewBooksRef.current.find((b) => b.id === id);
-          if (match) {
-            match.isFavorite = !match.isFavorite;
-            writeSavedBookStates(previewBooksRef.current);
-            win?.showToast?.(
-              match.isFavorite
-                ? `Saved "${match.title}" to favorites`
-                : `Removed "${match.title}" from favorites`
-            );
-            renderPreviewShelves();
-          }
-          return;
+          if (match) setSelectedBook({ ...match });
         }
+      });
 
-        const readEl = target.closest('[data-read-book]') as HTMLElement | null;
-        if (readEl) {
-          const id = readEl.dataset.readBook || '';
-          if (id) void openPreviewReader(id);
-        }
+      bookGrid.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const target = event.target as Element | null;
+        const openEl = target?.closest('[data-open-book]') as HTMLElement | null;
+        if (!openEl) return;
+        event.preventDefault();
+        openEl.click();
       });
 
       const searchInput = doc.getElementById('library-search') as HTMLInputElement | null;
@@ -1661,6 +1649,34 @@ export default function App() {
             | null
             | undefined;
           win?.showToast?.(`Added "${key}" to Review`);
+        }}
+      />
+
+      <BookDetailsDialog
+        book={selectedBook}
+        mood={mood}
+        onClose={() => setSelectedBook(null)}
+        onRead={(bookId) => {
+          setSelectedBook(null);
+          void openPreviewReader(bookId);
+        }}
+        onToggleFavorite={(bookId) => {
+          const match = previewBooksRef.current.find((book) => book.id === bookId);
+          if (!match) return;
+          match.isFavorite = !match.isFavorite;
+          writeSavedBookStates(previewBooksRef.current);
+          setSelectedBook({ ...match });
+          iframeRef.current?.contentDocument
+            ?.getElementById('book-grid')
+            ?.dispatchEvent(new CustomEvent('wordloom:refresh-shelves'));
+          const win = iframeRef.current?.contentWindow as
+            | (Window & { showToast?: (message: string) => void })
+            | null;
+          win?.showToast?.(
+            match.isFavorite
+              ? `Saved "${match.title}" to favorites`
+              : `Removed "${match.title}" from favorites`
+          );
         }}
       />
 

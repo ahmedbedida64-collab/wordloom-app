@@ -27177,6 +27177,59 @@
       color: var(--lib-bg) !important;
     }
 
+
+    /* Cards are interactive buttons; keep the touch target simple and responsive. */
+    body .mini-book > .mini-cover[data-open-book] {
+      display: block !important;
+      width: 100% !important;
+      padding: 0 !important;
+      border: 0 !important;
+      color: inherit !important;
+      font: inherit !important;
+      text-align: left !important;
+      cursor: pointer !important;
+    }
+
+    body .mini-book > .mini-cover[data-open-book]:focus-visible {
+      outline: 3px solid var(--lib-accent, #566a50) !important;
+      outline-offset: 3px !important;
+    }
+
+    /* Keep small screens calm: avoid continuously repainting the room and cover filters. */
+    @media (max-width: 700px) {
+      body::before,
+      body::after,
+      body[class*="mood-"]::before,
+      body[class*="mood-"]::after {
+        animation: none !important;
+        transform: none !important;
+      }
+
+      body .sidebar,
+      body .topbar {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+
+      body .mini-cover .cover-photo {
+        filter: none !important;
+        transform: none !important;
+      }
+
+      body .mini-cover::before {
+        box-shadow: none !important;
+      }
+
+      body .mini-cover.compact-cover::before {
+        display: none !important;
+      }
+
+      body .mini-cover.compact-cover {
+        border-radius: 10px !important;
+        box-shadow: none !important;
+      }
+    }
+
   </style>
 
 </head>
