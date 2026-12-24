@@ -6,6 +6,7 @@ import { AnimatedThemeToggler } from './components/AnimatedThemeToggler';
 import { ReaderView } from './components/ReaderView';
 import { DictionaryPopup } from './components/DictionaryPopup';
 import { BookDetailsDialog } from './components/BookDetailsDialog';
+import { LandingPage } from './components/LandingPage';
 import { getSharedUserDataRepository } from './storage/localUserDataRepository';
 import {
   type BookChapterData,
@@ -467,7 +468,7 @@ function renderShelfSectionHtml(
   `;
 }
 
-export default function App() {
+function WordloomWorkspace() {
   const [activeView, setActiveView] = useState<ActiveView>('library-view');
   const [mood, setMood] = useState<WordloomMood>('white');
   const [authOpen, setAuthOpen] = useState(() => !readAuthToken());
@@ -1736,5 +1737,18 @@ export default function App() {
         onOpen={() => setAuthOpen(true)}
       />
     </div>
+  );
+}
+
+export default function App() {
+  const [showDemo, setShowDemo] = useState(() => window.location.hash === '#app');
+  if (showDemo) return <WordloomWorkspace />;
+  return (
+    <LandingPage
+      onTryDemo={() => {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#app`);
+        setShowDemo(true);
+      }}
+    />
   );
 }

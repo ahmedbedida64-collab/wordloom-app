@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Wordloom — Reading & Vocabulary",
+  "short_name": "Wordloom",
+  "description": "Read level-friendly stories, collect useful words, and build a calm reading habit.",
+  "start_url": "./#app",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f7f5ef",
+  "theme_color": "#f7f5ef",
+  "categories": ["education", "books", "reading"],
+  "icons": [
+    { "src": "./icons/wordloom-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/wordloom-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/wordloom-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
