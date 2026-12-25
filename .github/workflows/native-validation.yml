@@ -1,0 +1,157 @@
+name: Native build validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which native target to build
+        type: choice
+        options:
+          - all
+          - android
+          - ios
+          - desktop
+        default: all
+        required: true
+      upload_artifacts:
+        description: Keep unsigned validation packages for three days
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  client-check:
+    name: Client checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  android:
+    name: Android debug APK
+    if: inputs.target == 'all' || inputs.target == 'android'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platforms;android-37 build-tools;37.0.0
+      - run: npm ci
+      - run: npm run build:mobile
+      - run: ./gradlew --no-daemon assembleDebug
+        working-directory: android
+      - name: Report APK size
+        run: du -h android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v7
+        if: inputs.upload_artifacts
+        with:
+          name: wordloom-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 3
+          compression-level: 0
+
+  ios:
+    name: iOS Simulator build
+    if: inputs.target == 'all' || inputs.target == 'ios'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:mobile
+      - name: Build simulator app without signing
+        run: >-
+          xcodebuild -project ios/App/App.xcodeproj -scheme App
+          -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/WordloomDerivedData"
+          CODE_SIGNING_ALLOWED=NO build
+      - name: Report simulator app size
+        run: du -sh "$RUNNER_TEMP/WordloomDerivedData/Build/Products/Debug-iphonesimulator/App.app"
+      - name: Package simulator app for optional artifact upload
+        if: inputs.upload_artifacts
+        run: >-
+          ditto -c -k --sequesterRsrc --keepParent
+          "$RUNNER_TEMP/WordloomDerivedData/Build/Products/Debug-iphonesimulator/App.app"
+          "$RUNNER_TEMP/Wordloom-iOS-Simulator.zip"
+      - uses: actions/upload-artifact@v7
+        if: inputs.upload_artifacts
+        with:
+          name: wordloom-ios-simulator
+          path: ${{ runner.temp }}/Wordloom-iOS-Simulator.zip
+          retention-days: 3
+          compression-level: 0
+
+  desktop:
+    name: Tauri ${{ matrix.target }} bundle
+    if: inputs.target == 'all' || inputs.target == 'desktop'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            runner: ubuntu-24.04
+            bundle: deb
+          - target: windows
+            runner: windows-2025
+            bundle: msi
+          - target: macos
+            runner: macos-26
+            bundle: dmg
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Tauri Linux prerequisites
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - run: npm run tauri -- build --bundles "${{ matrix.bundle }}" --no-sign
+      - name: Report bundle sizes
+        if: runner.os != 'Windows'
+        run: find "src-tauri/target/release/bundle/${{ matrix.bundle }}" -type f -maxdepth 1 -exec du -h {} \;
+      - name: Report bundle sizes on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Get-ChildItem "src-tauri/target/release/bundle/${{ matrix.bundle }}" -File | Select-Object FullName, @{Name='MiB';Expression={[Math]::Round($_.Length / 1MB, 1)}}
+      - uses: actions/upload-artifact@v7
+        if: inputs.upload_artifacts
+        with:
+          name: wordloom-${{ matrix.target }}-unsigned
+          path: src-tauri/target/release/bundle/${{ matrix.bundle }}/*
+          retention-days: 3
+          compression-level: 0
