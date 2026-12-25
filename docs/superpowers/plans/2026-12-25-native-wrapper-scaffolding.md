@@ -12,7 +12,7 @@
 
 - Phase 2 build-profile work is committed as `c2ff19a`.
 - User approved the Capacitor mobile + Tauri desktop architecture and selected initial-install popup pronunciation audio.
-- Resolve the permanent reverse-domain app identifier with the owner before generating either native configuration. Keep the name `Wordloom` unless the owner says otherwise.
+- User confirmed `com.ahmedbedida.wordloom` as the permanent app identifier. Use `Wordloom` as the display/product name.
 - Current machine has Node 24.10 and Java 23. Full Xcode, Android SDK/adb, and Rust are missing; native compilation and device QA are blocked here.
 - The static native output is about 884 MiB uncompressed. Store-ready compressed sizes are not measured. Do not remove or defer word catalogs without a new user decision.
 - Preserve current uncommitted landing page edits in `src/components/LandingPage.tsx` and `src/index.css`.
@@ -22,30 +22,30 @@
 
 **Files:** `package.json`, lockfile, `capacitor.config.ts`, native Android/iOS source folders, roadmap.
 
-- [ ] Confirm the permanent app ID and display name.
+- [x] Confirm the permanent app ID and display name (`com.ahmedbedida.wordloom`, `Wordloom`).
 - [x] Add matching supported Capacitor core/CLI/platform package versions, selecting the currently supported major from official documentation (v9.2.1, Node 24 compatible).
-- [ ] Create config with `webDir: 'dist-capacitor'`; do not point Capacitor to the Express server build.
-- [ ] Add `build:mobile`, `cap:sync`, and platform run scripts while preserving current web scripts.
-- [ ] Generate Android/iOS source projects and commit source/config only, excluding local signing credentials and generated build output.
-- [ ] Verify `npx cap sync` copies the complete popup word catalogs and reports no missing web directory.
-- [ ] Record that device builds are blocked until Android Studio/SDK and full Xcode are installed.
+- [x] Create config with `webDir: 'dist-capacitor'`; do not point Capacitor to the Express server build.
+- [x] Add `build:mobile`, `cap:sync`, and platform run/open scripts while preserving current web scripts.
+- [x] Generate Android/iOS source projects, add Wordloom app icons, and preserve generated build-output ignore rules.
+- [x] Verify `npm run build:mobile` syncs both catalogs into Android and iOS; the platform asset trees each measure about 833 MiB.
+- [x] Record that device builds are blocked until Android Studio/SDK and full Xcode are installed.
 
 ## Task 2: Add Tauri 2 project configuration
 
 **Files:** `package.json`, lockfile, `src-tauri/` source/config, roadmap.
 
-- [ ] Use the same permanent app ID and display name as Capacitor.
+- [x] Use the same permanent app ID and display name as Capacitor.
 - [x] Add the Tauri 2 CLI and required JavaScript API dependency at mutually compatible versions (`@tauri-apps/cli` 2.13.1, `@tauri-apps/api` 2.13.0).
-- [ ] Configure `frontendDist` to `../dist-tauri`, `beforeBuildCommand` to `npm run build:tauri`, and the existing Vite dev command for development.
-- [ ] Set a restrictive CSP and minimal capabilities; do not add filesystem permissions until a tested feature needs them.
-- [ ] Add a `tauri` script and confirm `tauri info` parses the configuration.
-- [ ] Record that native builds are blocked until Rust and platform system libraries are installed.
+- [x] Configure `frontendDist` to `../dist-tauri`, `beforeBuildCommand` to `npm run build:tauri`, and a dedicated Tauri-mode Vite dev command.
+- [x] Set a restrictive CSP and minimal capabilities. The legacy library iframe uses inline module/style code, so CSP permits inline script/style within the app origin; no filesystem permissions are enabled.
+- [x] Add a `tauri` script and cover the identity/build/capability config with regression tests. The Tauri build preflight parses config and then stops at missing `cargo`.
+- [x] Record that native builds are blocked until Rust and platform system libraries are installed.
 
 ## Task 3: Validate packaged client assumptions
 
-- [ ] Confirm popup word audio remains accessible from the local packaged web origin after sync/package staging.
+- [x] Confirm both popup word catalogs and all manifest-referenced audio files are present in both synced mobile project assets.
 - [ ] Exercise local persistence, app restart, imported book flow, word pronunciation, and per-book audio download behavior on devices once toolchains are present.
-- [ ] Verify web/PWA build and GitHub Pages subpath deployment still pass.
+- [x] Verify the normal web build still passes. Earlier GitHub Pages `/wordloom-app/` verification remains valid; wrapper-only changes do not alter its Vite profile.
 - [ ] Measure compressed Android, iOS, and desktop release artifacts on supported toolchains. Check store-specific limits and actual available storage before publication.
 - [ ] Do not update landing-page download targets until real installable artifacts exist.
 
@@ -59,4 +59,10 @@ Both wrappers must point to their dedicated static output, include all approved 
 - Renamed the npm package from `react-example` to `wordloom`; the app release version remains unchanged pending the versioning decision.
 - Both CLIs report versions successfully. `npx tauri info` confirms Xcode and Rust/Cargo are missing; it was stopped after reporting these known environment blockers.
 - `npm audit --omit=dev` reports three moderate advisories in the existing `archiver -> readdir-glob -> minimatch` chain. npm only offers an automatic fix that downgrades Archiver across a breaking major, so this wrapper task does not apply it. Track a separate dependency remediation with compatibility tests.
-- Native config generation and sync await the user's permanent app ID answer.
+- User confirmed permanent app ID `com.ahmedbedida.wordloom`; Capacitor Android/iOS and Tauri project configs now use it.
+- `npm run build:mobile` succeeded and synced both voice catalogs. The first sandboxed run printed a logger EPERM after successful sync; rerunning with access to Capacitor's standard log path completed cleanly.
+- Tauri `npx tauri build --no-bundle` parsed the project, then stopped because `cargo`/Rust are unavailable.
+- `npm run build:tauri`, `npm run verify:native-build -- tauri`, `npm run lint`, and `npm test` passed (90/90).
+- One earlier full-suite run had a transient failure in the unrelated storage import test; the storage file passed alone and the full suite passed 90/90 on rerun.
+- Reviewer confirmed wrapper IDs, display names, static build paths, and minimal permissions. Before release, replace or hash the Tauri CSP's inline-script/style allowances if the legacy iframe can be refactored safely. Generate `Cargo.lock` when Rust/Cargo is installed.
+- Actual mobile/desktop compilation, launch, audio playback, local-data persistence, import behavior, and package-size measurement remain open until toolchains and devices are available.

@@ -9,11 +9,19 @@
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.mjs",
     "build:capacitor": "vite build --mode capacitor",
     "build:tauri": "vite build --mode tauri",
+    "build:mobile": "npm run build:capacitor && cap sync",
+    "cap:sync": "cap sync",
+    "cap:run:android": "cap run android",
+    "cap:run:ios": "cap run ios",
+    "cap:open:android": "cap open android",
+    "cap:open:ios": "cap open ios",
+    "dev:tauri": "vite --mode tauri --host 127.0.0.1 --port 5173 --strictPort",
+    "tauri": "tauri",
     "verify:native-build": "node tools/verify-native-build.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/*.test.ts src/utils/*.test.ts src/features/audio/*.test.ts src/storage/*.test.ts src/api/*.test.ts tools/*.test.mjs"
+    "test": "tsx --test capacitor.config.test.ts src/*.test.ts src/utils/*.test.ts src/features/audio/*.test.ts src/storage/*.test.ts src/api/*.test.ts tools/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
