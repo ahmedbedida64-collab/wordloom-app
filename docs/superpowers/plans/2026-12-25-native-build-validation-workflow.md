@@ -33,10 +33,14 @@
 
 ## Verification limits
 
-The workflow cannot be dispatched from this local session because no repository push or workflow run is authorized. Native job success must be confirmed after this branch is pushed and the owner manually starts the workflow in GitHub Actions.
+- The workflow cannot be dispatched from this local session because no repository push or workflow run is authorized.
+- GitHub requires a `workflow_dispatch` workflow file to be present on the repository's default branch before the **Run workflow** button is available. Pushing only `native-app-rollout` will not make it dispatchable yet.
+- The repository's existing `deploy-pages.yml` runs on every push to `main`. Merging the native branch to `main` therefore triggers a GitHub Pages deployment. Review that effect before merging.
+- If pre-merge native CI is required, add a `pull_request` trigger as a separate decision; that would run expensive native jobs automatically for PR updates.
+- Once the workflow is present on the default branch, select `native-app-rollout` in the Actions branch picker to build this branch's source.
 
 ## Session checkpoint
 
 - Workflow YAML parses successfully and passed code review.
 - Commit: `1388a87 Add manual native build validation workflow`.
-- Next: push `native-app-rollout`, then manually dispatch the workflow. Start with `android` to validate the first native package; use `all` after that passes. Keep artifact upload off unless the owner wants short-lived unsigned validation builds.
+- Next: push `native-app-rollout`, then make the workflow available on the default branch. Before merging, account for the existing Pages deployment-on-push behavior. Once available, select `native-app-rollout`, dispatch Android first, then dispatch `all` after Android passes. Keep artifact upload off unless the owner wants short-lived unsigned validation builds.
