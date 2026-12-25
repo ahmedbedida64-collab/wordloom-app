@@ -9,7 +9,7 @@ This is the handoff plan for packaging the existing Wordloom web app as installa
 - Keep this roadmap as the cross-session tracker. Keep the approved design spec and detailed, task-by-task implementation plan in the Superpowers paths above.
 - Current status: **Phase 3 setup in progress**. The user approved the Capacitor mobile + Tauri desktop direction, confirmed permanent app ID `com.ahmedbedida.wordloom`, and selected the full popup word-audio pack in the initial app download; full-book narration remains separately downloadable by book/narrator. Shared client readiness is complete. Capacitor Android/iOS and Tauri project source/configs are generated; native compilation is blocked by missing Android SDK, full Xcode, and Rust.
 - Superpowers design spec at `docs/superpowers/specs/2026-12-25-wordloom-native-app-design.md`. User explicitly instructed us to proceed with applying the plan as far as this session can, so implementation may continue using this spec and the recorded decisions.
-- Current active work: native validation workflow runs on pull requests to `main` and can also be dispatched manually. Next, push `native-app-rollout` and open a PR; that runs Android, iOS Simulator, and desktop builds before merge. Merge triggers the existing Pages deployment.
+- Current active work: native validation workflow runs on pull requests to `main` and can also be dispatched manually. Branch `native-app-rollout` is pushed to `origin` at commit `01be313`. Pull request creation is blocked in this session: GitHub browser navigation is denied by a saved origin permission and `gh auth status` reports no authenticated CLI host. Do not attempt to bypass that restriction. Once GitHub access is available, open a PR from `native-app-rollout` to `main`; that runs Android, iOS Simulator, and desktop builds before merge. Merge triggers the existing Pages deployment.
 - Active branch: `native-app-rollout`. Existing local landing-page edits and this roadmap were preserved when leaving `main`.
 - Baseline on this branch: `npm run lint` passed; `npm run build` passed; `npm test` passed (72 tests). The first sandboxed test attempt was blocked from creating a temporary `tsx` IPC pipe, then passed with the approved local process access.
 - Asset-size baseline: `public/voice-assets` is 803 MiB (about 842 MB); the verified web, Capacitor, and Tauri client directories each measure 884 MiB. There are 36 GiB free on the current build volume.
@@ -29,7 +29,7 @@ This is the handoff plan for packaging the existing Wordloom web app as installa
 - Wrapper scaffolding was reviewed and committed as `e1463c7`. Commit `897d672` corrected the generated Android instrumentation test to use the Wordloom ID and removed the meaningless starter arithmetic test.
 - Native CI plan: `docs/superpowers/plans/2026-12-25-native-build-validation-workflow.md`. PR runs validate unsigned builds and never upload artifacts; manual dispatch can optionally keep unsigned outputs for three days.
 - `.github/workflows/native-validation.yml` is implemented and reviewed for Android debug, iOS Simulator, and Linux/Windows/macOS Tauri bundles. It runs on relevant PRs to `main` and supports manual dispatch. It requests read-only repository permission and never publishes. Runner labels and commands passed review; YAML syntax parses locally.
-- This workflow has not run because the branch is not pushed. Merging a PR to `main` triggers the existing Pages deployment workflow. No packages were published or uploaded.
+- This workflow has not run because no PR could be opened. The branch is pushed, but this session cannot access GitHub's PR interface or authenticated CLI. Merging a PR to `main` triggers the existing Pages deployment workflow. No packages were published or uploaded.
 - Prior local landing-page edits in `src/components/LandingPage.tsx` and `src/index.css` remain in progress. Preserve them.
 
 ## Goal
@@ -230,8 +230,8 @@ When ending a session, update the checkboxes/status and add:
 - [ ] Phase 0 — finish release metadata decisions (platform coverage and audio behavior are decided)
 - [ ] Phase 1 — toolchains and devices
 - [ ] Phase 2 — package-ready client
-- [ ] Phase 3 — Capacitor mobile
+- [ ] Phase 3 — Capacitor mobile (wrappers generated; native builds await CI/device toolchains)
 - [ ] Phase 4 — Tauri desktop
-- [ ] Phase 5 — CI and artifacts
+- [ ] Phase 5 — CI and artifacts (workflow committed; PR execution is blocked on GitHub access)
 - [ ] Phase 6 — landing page and support
 - [ ] Release acceptance checklist complete
