@@ -7,6 +7,7 @@ const config = JSON.parse(await readFile(new URL('../src-tauri/tauri.conf.json',
 const capabilities = JSON.parse(await readFile(new URL('../src-tauri/capabilities/default.json', import.meta.url), 'utf8'));
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const androidGradle = await readFile(new URL('../android/app/build.gradle', import.meta.url), 'utf8');
+const androidInstrumentationTest = await readFile(new URL('../android/app/src/androidTest/java/com/ahmedbedida/wordloom/AppIdInstrumentedTest.java', import.meta.url), 'utf8');
 const iosProject = await readFile(new URL('../ios/App/App.xcodeproj/project.pbxproj', import.meta.url), 'utf8');
 
 test('Tauri config uses Wordloom identity and the dedicated static client', () => {
@@ -24,6 +25,8 @@ test('Tauri config uses Wordloom identity and the dedicated static client', () =
 test('Capacitor platform projects share the same ID and carry generated Wordloom icons', async () => {
   assert.match(androidGradle, /applicationId "com\.ahmedbedida\.wordloom"/);
   assert.match(androidGradle, /versionName "0\.0\.0"/);
+  assert.match(androidInstrumentationTest, /package com\.ahmedbedida\.wordloom;/);
+  assert.match(androidInstrumentationTest, /assertEquals\("com\.ahmedbedida\.wordloom", appContext\.getPackageName\(\)\)/);
   assert.match(iosProject, /PRODUCT_BUNDLE_IDENTIFIER = com\.ahmedbedida\.wordloom;/);
   assert.match(iosProject, /MARKETING_VERSION = 0\.0\.0;/);
 
