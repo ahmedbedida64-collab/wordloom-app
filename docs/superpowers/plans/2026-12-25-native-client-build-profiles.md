@@ -69,7 +69,7 @@
 - [x] **Step 3: Implement the pure build-profile resolver** and use its `base`/`outDir` in `vite.config.ts`; preserve existing plugins and chunk configuration.
 - [x] **Step 4: Run the focused test** and verify all profile values exactly match the interface above.
 - [x] **Step 5: Run the existing production build** with `npm run build`; it must still write the web client to `dist/` and Express server to `dist/server.mjs`.
-- [ ] **Step 6: Commit** the tests and profile integration.
+- [x] **Step 6: Commit** the tests and profile integration (`be8f7ce`).
 
 ### Task 3: Add and verify static native build commands
 
