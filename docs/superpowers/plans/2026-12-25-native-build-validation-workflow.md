@@ -29,8 +29,14 @@
 
 - [x] Record runner labels, build commands, and the workflow's manual trigger in the rollout roadmap.
 - [x] Record that device testing, store submission, signing, and external release remain separate tasks.
-- [ ] Commit workflow and plan after review.
+- [x] Commit workflow and plan after review (`1388a87`).
 
 ## Verification limits
 
 The workflow cannot be dispatched from this local session because no repository push or workflow run is authorized. Native job success must be confirmed after this branch is pushed and the owner manually starts the workflow in GitHub Actions.
+
+## Session checkpoint
+
+- Workflow YAML parses successfully and passed code review.
+- Commit: `1388a87 Add manual native build validation workflow`.
+- Next: push `native-app-rollout`, then manually dispatch the workflow. Start with `android` to validate the first native package; use `all` after that passes. Keep artifact upload off unless the owner wants short-lived unsigned validation builds.
