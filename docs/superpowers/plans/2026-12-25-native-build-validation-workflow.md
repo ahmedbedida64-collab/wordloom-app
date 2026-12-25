@@ -4,12 +4,13 @@
 
 **Goal:** Let the owner build and validate unsigned Android, iOS Simulator, Windows, macOS, and Linux packages on compatible GitHub-hosted runners while this local machine lacks native toolchains.
 
-**Architecture:** Add a manually dispatched workflow with one client check, optional platform jobs, and optional short-lived artifact upload. It runs build/test commands only and never signs, publishes, creates releases, or deploys. The full popup word-audio catalogs are included as approved. Device QA and release signing remain separate.
+**Architecture:** Add a pull-request validation workflow and a manually dispatched workflow with one client check, platform jobs, and optional short-lived artifact upload. PR runs build/test only and never upload artifacts; manual runs can optionally upload unsigned artifacts. Neither signs, publishes, creates releases, or deploys. The full popup word-audio catalogs are included as approved. Device QA and release signing remain separate.
 
 ## Constraints
 
 - Use the existing `com.ahmedbedida.wordloom` app ID and wrapper scripts.
-- Keep workflow trigger to `workflow_dispatch` so expensive native jobs do not run on ordinary pushes or forks.
+- Run native validation on PRs targeting `main` when native/client build files change. Do not run on ordinary pushes.
+- Keep a `workflow_dispatch` path for selected builds outside a PR.
 - Default artifact upload to false; if enabled, retain packages for only three days. These are unsigned validation outputs, not downloads for the landing page.
 - Do not read or write signing secrets.
 - Preserve current uncommitted landing page edits.
@@ -21,7 +22,7 @@
 - [x] Add Android job using a supported Android SDK runner, JDK 21, `npm run build:mobile`, and `./gradlew assembleDebug`.
 - [x] Add iOS Simulator job on the current Xcode 27 hosted runner, build with code signing disabled.
 - [x] Add Tauri bundle matrix for Debian, Windows MSI, and macOS DMG. Install official Linux WebKitGTK/system prerequisites and Rust on each desktop runner.
-- [x] Make target selection and artifact upload optional inputs. Do not publish or sign outputs.
+- [x] Make target selection and artifact upload optional inputs for manual runs. PR runs never upload artifacts. Do not publish or sign outputs.
 - [x] Add output-size logging and optional short-retention upload steps.
 - [x] Parse workflow YAML; client tests/static builds pass; code review found no actionable issues.
 
@@ -33,14 +34,11 @@
 
 ## Verification limits
 
-- The workflow cannot be dispatched from this local session because no repository push or workflow run is authorized.
-- GitHub requires a `workflow_dispatch` workflow file to be present on the repository's default branch before the **Run workflow** button is available. Pushing only `native-app-rollout` will not make it dispatchable yet.
-- The repository's existing `deploy-pages.yml` runs on every push to `main`. Merging the native branch to `main` therefore triggers a GitHub Pages deployment. Review that effect before merging.
-- If pre-merge native CI is required, add a `pull_request` trigger as a separate decision; that would run expensive native jobs automatically for PR updates.
-- Once the workflow is present on the default branch, select `native-app-rollout` in the Actions branch picker to build this branch's source.
+- This workflow has not run locally. Pull-request builds run after the branch is pushed and a PR targets `main`; GitHub executes the PR branch workflow without requiring a merge first.
+- PR runs build all targets but do not upload artifacts. Manual dispatch remains available after the workflow is on the default branch; merging the PR also triggers the existing Pages deployment.
 
 ## Session checkpoint
 
 - Workflow YAML parses successfully and passed code review.
 - Commit: `1388a87 Add manual native build validation workflow`.
-- Next: push `native-app-rollout`, then make the workflow available on the default branch. Before merging, account for the existing Pages deployment-on-push behavior. Once available, select `native-app-rollout`, dispatch Android first, then dispatch `all` after Android passes. Keep artifact upload off unless the owner wants short-lived unsigned validation builds.
+- Next: push `native-app-rollout`, then open a PR to `main` so Android, iOS Simulator, and desktop validation run before merge. Review those runs; merging to `main` also triggers the existing Pages deployment. Manual dispatch is available after merge.

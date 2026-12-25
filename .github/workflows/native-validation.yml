@@ -1,6 +1,23 @@
 name: Native build validation
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/native-validation.yml'
+      - 'android/**'
+      - 'ios/**'
+      - 'src-tauri/**'
+      - 'capacitor.config.*'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'index.html'
+      - 'tsconfig*.json'
+      - 'src/**'
+      - 'public/**'
+      - 'tools/**'
   workflow_dispatch:
     inputs:
       target:
@@ -40,7 +57,7 @@ jobs:
 
   android:
     name: Android debug APK
-    if: inputs.target == 'all' || inputs.target == 'android'
+    if: github.event_name == 'pull_request' || github.event.inputs.target == 'all' || github.event.inputs.target == 'android'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -64,7 +81,7 @@ jobs:
       - name: Report APK size
         run: du -h android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v7
-        if: inputs.upload_artifacts
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.upload_artifacts == 'true'
         with:
           name: wordloom-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
@@ -73,7 +90,7 @@ jobs:
 
   ios:
     name: iOS Simulator build
-    if: inputs.target == 'all' || inputs.target == 'ios'
+    if: github.event_name == 'pull_request' || github.event.inputs.target == 'all' || github.event.inputs.target == 'ios'
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -94,13 +111,13 @@ jobs:
       - name: Report simulator app size
         run: du -sh "$RUNNER_TEMP/WordloomDerivedData/Build/Products/Debug-iphonesimulator/App.app"
       - name: Package simulator app for optional artifact upload
-        if: inputs.upload_artifacts
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.upload_artifacts == 'true'
         run: >-
           ditto -c -k --sequesterRsrc --keepParent
           "$RUNNER_TEMP/WordloomDerivedData/Build/Products/Debug-iphonesimulator/App.app"
           "$RUNNER_TEMP/Wordloom-iOS-Simulator.zip"
       - uses: actions/upload-artifact@v7
-        if: inputs.upload_artifacts
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.upload_artifacts == 'true'
         with:
           name: wordloom-ios-simulator
           path: ${{ runner.temp }}/Wordloom-iOS-Simulator.zip
@@ -109,7 +126,7 @@ jobs:
 
   desktop:
     name: Tauri ${{ matrix.target }} bundle
-    if: inputs.target == 'all' || inputs.target == 'desktop'
+    if: github.event_name == 'pull_request' || github.event.inputs.target == 'all' || github.event.inputs.target == 'desktop'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -149,7 +166,7 @@ jobs:
         shell: pwsh
         run: Get-ChildItem "src-tauri/target/release/bundle/${{ matrix.bundle }}" -File | Select-Object FullName, @{Name='MiB';Expression={[Math]::Round($_.Length / 1MB, 1)}}
       - uses: actions/upload-artifact@v7
-        if: inputs.upload_artifacts
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.upload_artifacts == 'true'
         with:
           name: wordloom-${{ matrix.target }}-unsigned
           path: src-tauri/target/release/bundle/${{ matrix.bundle }}/*
