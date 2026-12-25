@@ -65,5 +65,5 @@ Both wrappers must point to their dedicated static output, include all approved 
 - `npm run build:tauri`, `npm run verify:native-build -- tauri`, `npm run lint`, and `npm test` passed (90/90).
 - One earlier full-suite run had a transient failure in the unrelated storage import test; the storage file passed alone and the full suite passed 90/90 on rerun.
 - Reviewer confirmed wrapper IDs, display names, static build paths, and minimal permissions. Before release, replace or hash the Tauri CSP's inline-script/style allowances if the legacy iframe can be refactored safely. Generate `Cargo.lock` when Rust/Cargo is installed.
-- Wrapper scaffolding was committed as `e1463c7`. The generated Android instrumentation test now asserts the Wordloom package ID; the starter arithmetic-only unit test was removed.
+- Wrapper scaffolding was committed as `e1463c7`; follow-up `897d672` aligned the generated Android instrumentation test with the Wordloom package ID and removed the starter arithmetic-only test.
 - Actual mobile/desktop compilation, launch, audio playback, local-data persistence, import behavior, and package-size measurement remain open until toolchains and devices are available.
