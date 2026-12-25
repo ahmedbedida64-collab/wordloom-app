@@ -48,7 +48,7 @@
 - [x] **Step 3: Implement the pure policy helper** and call it in `src/main.tsx` with `import.meta.env.PROD` and `import.meta.env.MODE`.
 - [x] **Step 4: Run `npx tsx --test src/utils/serviceWorkerPolicy.test.ts`**; all four cases must pass.
 - [x] **Step 5: Run `npm run lint` and `npm test`**; both must pass.
-- [ ] **Step 6: Commit** the test and minimal implementation.
+- [x] **Step 6: Commit** the test and minimal implementation (`c6139b1`).
 
 ### Task 2: Add deterministic web, Capacitor, and Tauri Vite profiles
 
