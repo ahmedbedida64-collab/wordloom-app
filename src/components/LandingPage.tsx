@@ -7,7 +7,7 @@ interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
-const DEMO_URL = 'https://ahmedbedida64-collab.github.io/wordloom-app/';
+const DEMO_URL = 'https://ahmedbedida64-collab.github.io/wordloom-app/#app';
 
 export function LandingPage() {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);

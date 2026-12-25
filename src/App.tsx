@@ -1741,7 +1741,14 @@ function WordloomWorkspace({ startAsGuest = false }: { startAsGuest?: boolean })
 }
 
 export default function App() {
-  const showDemo = window.location.hash === '#app';
+  const [showDemo, setShowDemo] = useState(() => window.location.hash === '#app');
+
+  useEffect(() => {
+    const syncRoute = () => setShowDemo(window.location.hash === '#app');
+    window.addEventListener('hashchange', syncRoute);
+    return () => window.removeEventListener('hashchange', syncRoute);
+  }, []);
+
   if (showDemo) return <WordloomWorkspace startAsGuest />;
   return <LandingPage />;
 }
