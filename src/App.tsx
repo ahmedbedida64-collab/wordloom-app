@@ -26,6 +26,7 @@ import {
   resolveCoverAppearance,
 } from './utils/coverFrames';
 import { publicPath } from './utils/publicPath';
+import { isStaticClientDeployment } from './utils/clientBuildProfile';
 import { WordloomApiClient, type AuthUser } from './api/wordloomApi';
 import { readAuthToken, restoreAuthSession } from './api/authSession';
 import {
@@ -474,7 +475,10 @@ function WordloomWorkspace({ startAsGuest = false }: { startAsGuest?: boolean })
   const [authOpen, setAuthOpen] = useState(() => !startAsGuest && !readAuthToken());
   const [authChecking, setAuthChecking] = useState(() => Boolean(readAuthToken()));
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
-  const isStaticDeployment = import.meta.env.VITE_STATIC_DEPLOYMENT === 'true';
+  const isStaticDeployment = isStaticClientDeployment(
+    import.meta.env.MODE,
+    import.meta.env.VITE_STATIC_DEPLOYMENT,
+  );
   const [frameReady, setFrameReady] = useState(false);
   const [readerState, setReaderState] = useState<{
     book: PreviewBook;

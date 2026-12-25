@@ -1,3 +1,3 @@
-export function shouldRegisterServiceWorker(isProduction: boolean, mode: string): boolean {
-  return isProduction && mode === 'production';
+export function shouldRegisterServiceWorker(mode: string): boolean {
+  return mode === 'production';
 }

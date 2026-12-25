@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveClientBuildProfile } from './clientBuildProfile';
+import { isStaticClientDeployment, resolveClientBuildProfile } from './clientBuildProfile';
 
 test('uses root-based assets and a dedicated output directory for Capacitor', () => {
   assert.deepEqual(resolveClientBuildProfile('capacitor', '/wordloom-app/'), {
@@ -28,4 +28,15 @@ test('preserves a configured web subpath for GitHub Pages', () => {
     base: '/wordloom-app/',
     outDir: 'dist',
   });
+});
+
+test('treats Capacitor and Tauri modes as static client deployments', () => {
+  assert.equal(isStaticClientDeployment('capacitor'), true);
+  assert.equal(isStaticClientDeployment('tauri'), true);
+});
+
+test('preserves the configured static-deployment flag for web builds', () => {
+  assert.equal(isStaticClientDeployment('production', 'true'), true);
+  assert.equal(isStaticClientDeployment('production', 'false'), false);
+  assert.equal(isStaticClientDeployment('development'), false);
 });

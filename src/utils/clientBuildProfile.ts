@@ -14,3 +14,7 @@ export function resolveClientBuildProfile(mode: string, webBasePath?: string): C
 
   return { base: webBasePath || '/', outDir: 'dist' };
 }
+
+export function isStaticClientDeployment(mode: string, webStaticDeploymentFlag?: string): boolean {
+  return mode === 'capacitor' || mode === 'tauri' || webStaticDeploymentFlag === 'true';
+}

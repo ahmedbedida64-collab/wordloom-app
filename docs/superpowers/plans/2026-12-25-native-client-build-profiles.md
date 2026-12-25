@@ -28,6 +28,7 @@
 - The complete popup word catalogs and manifests exist in both native output directories.
 - Base path overrides continue to work for GitHub Pages web builds.
 - Native output excludes `dist/server.mjs` and audiobook library MP3 data.
+- Native modes omit Express-only workflow controls using the native Vite mode; web deployments keep their existing `VITE_STATIC_DEPLOYMENT` setting.
 
 ---
 
@@ -40,8 +41,8 @@
 - Modify: `NATIVE_APP_ROLLOUT_PLAN.md`
 
 **Interfaces:**
-- `shouldRegisterServiceWorker(isProduction: boolean, mode: string): boolean`
-- Web production returns `true`; development and native build modes (`capacitor`, `tauri`) return `false`.
+- `shouldRegisterServiceWorker(mode: string): boolean`
+- Vite production web mode returns `true`; development and native build modes (`capacitor`, `tauri`) return `false`. This keys off Vite mode because this environment sets `NODE_ENV=development` even during `vite build`, which makes `import.meta.env.PROD` false.
 
 - [x] **Step 1: Write failing tests** for web production, web development, Capacitor production, and Tauri production.
 - [x] **Step 2: Run `npx tsx --test src/utils/serviceWorkerPolicy.test.ts`** and verify the missing helper/import failure.
@@ -60,6 +61,7 @@
 
 **Interfaces:**
 - `resolveClientBuildProfile(mode: string, webBasePath?: string): { base: string; outDir: string }`
+- `isStaticClientDeployment(mode: string, webStaticDeploymentFlag?: string): boolean` returns true for native modes or when the existing web flag is `'true'`.
 - Mode `capacitor`: `{ base: '/', outDir: 'dist-capacitor' }`.
 - Mode `tauri`: `{ base: './', outDir: 'dist-tauri' }`.
 - All other modes: `{ base: webBasePath || '/', outDir: 'dist' }`.
@@ -77,23 +79,29 @@
 - Modify: `package.json`
 - Create: `tools/verify-native-build.mjs`
 - Create: `tools/verify-native-build.test.mjs`
+- Modify: `src/utils/clientBuildProfile.ts`
+- Modify: `src/utils/clientBuildProfile.test.ts`
+- Modify: `vite.config.ts`
 - Modify: `.gitignore` if native output directories need an ignore rule
 - Modify: `NATIVE_APP_ROLLOUT_PLAN.md`
 
 **Interfaces:**
 - `npm run build:capacitor` runs Vite mode `capacitor` into `dist-capacitor/`.
 - `npm run build:tauri` runs Vite mode `tauri` into `dist-tauri/`.
+- `App.tsx` hides the Express-only workflow archive controls for native build modes and preserves the web `VITE_STATIC_DEPLOYMENT` behavior.
 - `verifyNativeBuild(outputDir: string): string[]` returns human-readable missing-file errors for an output directory.
-- `npm run verify:native-build -- capacitor|tauri` checks the selected output for `index.html`, `manifest.webmanifest`, Wordloom icons, Clara and Marcus vocabulary manifests and shard folders; it fails with an actionable message if required files are missing.
+- `npm run verify:native-build -- capacitor|tauri` checks the selected output for `index.html`, `manifest.webmanifest`, Wordloom icons, every Clara and Marcus vocabulary file referenced by their manifests, and absence of server-only archive controls; it fails with actionable messages if requirements are missed.
 
-- [ ] **Step 1: Add the failing `node:test` fixture test** for a complete output and a missing required voice manifest. Do not copy or duplicate the 842 MB (803 MiB) voice payload in test fixtures.
-- [ ] **Step 2: Run `node --test tools/verify-native-build.test.mjs`** and observe the missing verifier behavior.
-- [ ] **Step 3: Implement the verifier** using filesystem metadata checks; do not read entire MP3 files into memory.
-- [ ] **Step 4: Add the two Vite build scripts and verifier script**; keep the existing `build`, `lint`, and `test` commands intact.
-- [ ] **Step 5: Run `npm run build:capacitor`, `npm run verify:native-build -- capacitor`, `npm run build:tauri`, and `npm run verify:native-build -- tauri`**. Both builds must contain both word catalogs and must not contain server output or audiobook collections.
-- [ ] **Step 6: Record each output directory size** and available disk impact in the rollout roadmap. Initial download size is an explicit product choice, not a reason to remove assets.
-- [ ] **Step 7: Run `npm run lint`, `npm run build`, and `npm test`**; all must pass.
-- [ ] **Step 8: Commit** scripts, verifier, and roadmap status.
+- [x] **Step 1: Add the failing `node:test` fixture test** for a complete output and a missing required voice manifest. Do not copy or duplicate the 842 MB (803 MiB) voice payload in test fixtures.
+- [x] **Step 2: Run `node --test tools/verify-native-build.test.mjs`** and observe the missing verifier behavior.
+- [x] **Step 3: Implement the verifier** using filesystem metadata checks; do not read entire MP3 files into memory.
+- [x] **Step 4: Write failing tests for static-deployment selection**, then implement `isStaticClientDeployment` and use it in `src/App.tsx`. Keep static-deployment selection in the React runtime; Vite config overrides of `import.meta.env.*` can suppress the web service worker.
+- [x] **Step 5: Add the two Vite build scripts and verifier script**; keep the existing `build`, `lint`, and `test` commands intact.
+- [x] **Step 6: Run both native builds and verifiers**. Required word files were present; server output, Express-only workflow controls, and native service-worker registration were absent.
+- [x] **Step 7: Run the GitHub Pages web build with `/wordloom-app/` and `VITE_STATIC_DEPLOYMENT=true`**. Subpath asset links, hidden workflow control, and production service-worker registration were confirmed.
+- [x] **Step 8: Record each output directory size** in the rollout roadmap. Native and web client directories measured 884 MiB each; the 803 MiB popup audio remains included by user decision.
+- [x] **Step 9: Run `npm run lint`, `npm run build`, and `npm test`**; all passed (86 tests).
+- [x] **Step 10: Commit** scripts, verifier, corrected asset-copy destination, and roadmap status after code review.
 
 ## Completion contract
 

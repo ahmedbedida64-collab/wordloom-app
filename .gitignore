@@ -1,6 +1,8 @@
 node_modules/
 build/
 dist/
+dist-capacitor/
+dist-tauri/
 coverage/
 .DS_Store
 *.log

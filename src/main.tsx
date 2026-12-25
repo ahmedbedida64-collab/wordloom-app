@@ -7,7 +7,7 @@ createRoot(document.getElementById('root')!).render(<App />);
 
 if (
   'serviceWorker' in navigator
-  && shouldRegisterServiceWorker(import.meta.env.PROD, import.meta.env.MODE)
+  && shouldRegisterServiceWorker(import.meta.env.MODE)
 ) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, {
