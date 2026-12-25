@@ -15,6 +15,7 @@ This is the handoff plan for packaging the existing Wordloom web app as installa
 - Asset-size baseline: `public/voice-assets` is 803 MiB (about 842 MB); current full web `dist/` is 884 MiB. Native output directories have not yet been built.
 - Detailed first implementation plan: `docs/superpowers/plans/2026-12-25-native-client-build-profiles.md`.
 - Completed task 1 in the detailed plan: service-worker policy is now explicit and tested. Web production keeps the PWA service worker; native Vite modes do not register it. Focused test passed (4/4), `npm run lint` passed, `npm test` passed (76/76), `npm run build` passed, and `git diff --check` passed. Tasks 2 and 3 are next.
+- Task 2 is implemented locally: `clientBuildProfile.ts` selects `/` + `dist-capacitor`, `./` + `dist-tauri`, and the existing web base/output otherwise. Focused profile tests passed (4/4), web build with `/wordloom-app/` passed, default web build passed, lint passed, and full suite passed (80/80). One earlier full-suite run while a build was running returned one storage import failure; the storage test file passed alone (6/6) and the full suite passed alone (80/80), so no unrelated storage change was made.
 - Toolchain snapshot from this machine: Node v24.10 and Java 23 are present; full Xcode, Android `adb`/SDK platform tools, and Rust are not present.
 - Prior local landing-page edits in `src/components/LandingPage.tsx` and `src/index.css` remain in progress. Preserve them.
 

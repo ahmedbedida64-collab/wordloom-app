@@ -3,11 +3,13 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
+import { resolveClientBuildProfile } from './src/utils/clientBuildProfile.ts';
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
   const rootDir = import.meta.dirname;
+  const profile = resolveClientBuildProfile(mode, process.env.VITE_BASE_PATH);
   return {
-    base: process.env.VITE_BASE_PATH || '/',
+    base: profile.base,
     plugins: [
       react(),
       tailwindcss(),
@@ -36,6 +38,7 @@ export default defineConfig(() => {
       format: 'es',
     },
     build: {
+      outDir: profile.outDir,
       rolldownOptions: {
         output: {
           manualChunks(id) {
