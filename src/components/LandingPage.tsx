@@ -2,9 +2,47 @@ import { ArrowDown, ArrowRight, BookOpen, Bookmark, Download, Headphones, Librar
 import { publicPath } from '../utils/publicPath';
 
 const DEMO_URL = 'https://ahmedbedida64-collab.github.io/wordloom-app/#app';
-const MAC_DOWNLOAD_URL = 'https://github.com/ahmedbedida64-collab/wordloom-app/releases/download/v0.1.0-macos-unsigned.1/Wordloom_0.1.0_aarch64.dmg';
+const RELEASE_URL = 'https://github.com/ahmedbedida64-collab/wordloom-app/releases/tag/v0.1.0-all-free.2';
+const RELEASE_DOWNLOAD_BASE = 'https://github.com/ahmedbedida64-collab/wordloom-app/releases/download/v0.1.0-all-free.2';
+
+function getPlatformDownload(userAgent: string, isTouchMac: boolean) {
+  if (/Android/i.test(userAgent)) {
+    return {
+      href: `${RELEASE_DOWNLOAD_BASE}/Wordloom-0.1.0-Android-debug.apk`,
+      label: 'Download Android test build',
+      note: 'Android debug test build · Your device may ask you to allow this install.',
+    };
+  }
+  if (/Windows/i.test(userAgent)) {
+    return {
+      href: `${RELEASE_DOWNLOAD_BASE}/Wordloom-0.1.0-Windows-x64-unsigned.msi`,
+      label: 'Download Windows test build',
+      note: 'Windows unsigned test build · Windows may show a security prompt before install.',
+    };
+  }
+  if (/Macintosh|Mac OS X/i.test(userAgent) && !isTouchMac) {
+    return {
+      href: `${RELEASE_DOWNLOAD_BASE}/Wordloom-0.1.0-macOS-Apple-Silicon-unsigned.dmg`,
+      label: 'Download Mac test build',
+      note: 'Apple Silicon Mac only · Unsigned test build. macOS may require approval in Privacy & Security before opening.',
+    };
+  }
+  if (/Linux/i.test(userAgent)) {
+    return {
+      href: `${RELEASE_DOWNLOAD_BASE}/Wordloom-0.1.0-Linux-x64.AppImage`,
+      label: 'Download Linux test build',
+      note: 'Linux AppImage test build · You may need to mark the downloaded file as executable.',
+    };
+  }
+  return {
+    href: RELEASE_URL,
+    label: 'See all Wordloom downloads',
+    note: 'Choose a desktop or Android test build on GitHub. iPhone and iPad users can try Wordloom in the browser.',
+  };
+}
 
 export function LandingPage() {
+  const download = getPlatformDownload(navigator.userAgent, navigator.maxTouchPoints > 1);
   return (
     <main className="landing-page" id="top">
       <header className="landing-nav">
@@ -117,11 +155,11 @@ export function LandingPage() {
           <p>Explore narration for selected books, make the reading space your own, or add books in TXT, Markdown, and EPUB formats. Your reading progress and saved words stay on this device.</p>
           <div className="landing-paper-actions" aria-label="Choose how to get Wordloom">
             <a className="landing-primary" href={DEMO_URL}>Try Wordloom in your browser <ArrowRight size={17} aria-hidden="true" /></a>
-            <a className="landing-paper-install" href={MAC_DOWNLOAD_URL} download>
-              <Download size={15} aria-hidden="true" /> Download Mac test build
+            <a className="landing-paper-install" href={download.href}>
+              <Download size={15} aria-hidden="true" /> {download.label}
             </a>
           </div>
-          <p className="landing-paper-note">Apple Silicon Mac only · Unsigned test build. macOS may require approval in Privacy &amp; Security before opening.</p>
+          <p className="landing-paper-note">{download.note}</p>
         </div>
       </section>
 
