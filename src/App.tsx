@@ -26,7 +26,7 @@ import {
   resolveCoverAppearance,
 } from './utils/coverFrames';
 import { publicPath } from './utils/publicPath';
-import { isStaticClientDeployment } from './utils/clientBuildProfile';
+import { isStaticClientDeployment, shouldStartInWorkspace } from './utils/clientBuildProfile';
 import { WordloomApiClient, type AuthUser } from './api/wordloomApi';
 import { readAuthToken, restoreAuthSession } from './api/authSession';
 import {
@@ -1745,10 +1745,13 @@ function WordloomWorkspace({ startAsGuest = false }: { startAsGuest?: boolean })
 }
 
 export default function App() {
-  const [showDemo, setShowDemo] = useState(() => window.location.hash === '#app');
+  const [showDemo, setShowDemo] = useState(() =>
+    shouldStartInWorkspace(import.meta.env.MODE, window.location.hash),
+  );
 
   useEffect(() => {
-    const syncRoute = () => setShowDemo(window.location.hash === '#app');
+    const syncRoute = () =>
+      setShowDemo(shouldStartInWorkspace(import.meta.env.MODE, window.location.hash));
     window.addEventListener('hashchange', syncRoute);
     return () => window.removeEventListener('hashchange', syncRoute);
   }, []);

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isStaticClientDeployment, resolveClientBuildProfile } from './clientBuildProfile';
+import {
+  isStaticClientDeployment,
+  resolveClientBuildProfile,
+  shouldStartInWorkspace,
+} from './clientBuildProfile';
 
 test('uses root-based assets and a dedicated output directory for Capacitor', () => {
   assert.deepEqual(resolveClientBuildProfile('capacitor', '/wordloom-app/'), {
@@ -39,4 +43,14 @@ test('preserves the configured static-deployment flag for web builds', () => {
   assert.equal(isStaticClientDeployment('production', 'true'), true);
   assert.equal(isStaticClientDeployment('production', 'false'), false);
   assert.equal(isStaticClientDeployment('development'), false);
+});
+
+test('opens native builds in the Wordloom workspace without a hash route', () => {
+  assert.equal(shouldStartInWorkspace('capacitor', ''), true);
+  assert.equal(shouldStartInWorkspace('tauri', ''), true);
+});
+
+test('keeps web landing as the default while preserving its guest demo route', () => {
+  assert.equal(shouldStartInWorkspace('production', ''), false);
+  assert.equal(shouldStartInWorkspace('production', '#app'), true);
 });

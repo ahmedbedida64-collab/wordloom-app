@@ -18,3 +18,7 @@ export function resolveClientBuildProfile(mode: string, webBasePath?: string): C
 export function isStaticClientDeployment(mode: string, webStaticDeploymentFlag?: string): boolean {
   return mode === 'capacitor' || mode === 'tauri' || webStaticDeploymentFlag === 'true';
 }
+
+export function shouldStartInWorkspace(mode: string, hash: string): boolean {
+  return mode === 'capacitor' || mode === 'tauri' || hash === '#app';
+}
