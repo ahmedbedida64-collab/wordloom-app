@@ -22,6 +22,8 @@
 .landing-primary, .landing-paper-install { display:inline-flex; align-items:center; justify-content:center; gap:9px; border-radius:999px; font:650 12px var(--font-sans); text-decoration:none; cursor:pointer; transition:background 180ms ease,border-color 180ms ease,transform 180ms ease,box-shadow 180ms ease; }
 .landing-paper-install { min-height:49px; padding:0 18px; border:1px solid #c9cbbf; color:var(--landing-ink); background:transparent; }
 .landing-paper-install:hover { transform:translateY(-2px); border-color:#9da691; background:#e8e9df; }
+.landing-paper-install:disabled { cursor:default; opacity:.68; }
+.landing-paper-install:disabled:hover { transform:none; border-color:#c9cbbf; background:transparent; }
 .landing-hero { display:grid; grid-template-columns:minmax(0,.92fr) minmax(400px,1.08fr); gap:32px; align-items:center; width:min(1220px,calc(100% - 64px)); min-height:min(670px,calc(100svh - 80px)); margin:0 auto; padding:40px 0 72px; }
 .landing-hero-copy { position:relative; z-index:3; max-width:560px; }
 .landing-eyebrow { display:flex; align-items:center; gap:9px; margin:0 0 19px; color:#64745e; font-size:10px; font-weight:750; letter-spacing:.17em; text-transform:uppercase; }

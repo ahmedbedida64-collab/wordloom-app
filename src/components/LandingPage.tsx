@@ -19,7 +19,13 @@ export function LandingPage() {
       event.preventDefault();
       setInstallPrompt(event as InstallPromptEvent);
     };
-    const markInstalled = () => setInstalled(true);
+    const markInstalled = () => {
+      setInstalled(true);
+      setInstallPrompt(null);
+    };
+    const standalone = window.matchMedia('(display-mode: standalone)').matches
+      || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    if (standalone) setInstalled(true);
     window.addEventListener('beforeinstallprompt', capturePrompt);
     window.addEventListener('appinstalled', markInstalled);
     return () => {
@@ -29,6 +35,7 @@ export function LandingPage() {
   }, []);
 
   const install = async () => {
+    if (installed) return;
     if (!installPrompt) {
       setShowHelp(true);
       return;
@@ -151,7 +158,9 @@ export function LandingPage() {
           <p>Explore narration for selected books, make the reading space your own, or add books in TXT, Markdown, and EPUB formats. Your reading progress and saved words stay on this device.</p>
           <div className="landing-paper-actions" aria-label="Choose how to get Wordloom">
             <a className="landing-primary" href={DEMO_URL}>Try Wordloom in your browser <ArrowRight size={17} aria-hidden="true" /></a>
-            <button className="landing-paper-install" type="button" onClick={install}><Download size={15} aria-hidden="true" /> Install Wordloom</button>
+            <button className="landing-paper-install" type="button" onClick={install} disabled={installed} aria-live="polite">
+              <Download size={15} aria-hidden="true" /> {installed ? 'Wordloom is installed' : 'Install Wordloom'}
+            </button>
           </div>
           <p className="landing-paper-note">Start in the browser, or install Wordloom on your device for an app-like shortcut.</p>
         </div>
@@ -168,7 +177,8 @@ export function LandingPage() {
           <section className="landing-help" role="dialog" aria-modal="true" aria-labelledby="landing-help-title">
             <button className="landing-help-close" type="button" aria-label="Close install instructions" onClick={() => setShowHelp(false)}><X size={19} /></button>
             <p className="landing-eyebrow">Install Wordloom</p>
-            <h2 id="landing-help-title">Add it from your browser</h2>
+            <h2 id="landing-help-title">Finish in your browser</h2>
+            <p className="landing-help-intro">This browser doesn’t offer an install prompt here. Use its built-in option to add Wordloom to your device.</p>
             <div className="landing-help-platform"><strong>iPhone or iPad</strong><p>Open this page in Safari, tap Share, then choose “Add to Home Screen”.</p></div>
             <div className="landing-help-platform"><strong>Android</strong><p>Open the browser menu and tap “Install app” or “Add to Home screen”.</p></div>
             <div className="landing-help-platform"><strong>Computer</strong><p>In Chrome or Edge, use the install icon in the address bar or choose “Install Wordloom” from the browser menu.</p></div>
