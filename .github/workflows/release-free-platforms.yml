@@ -1,0 +1,214 @@
+name: Free cross-platform test release
+
+on:
+  push:
+    tags:
+      - 'v*-all-free*'
+
+permissions:
+  contents: write
+
+jobs:
+  prepare-release:
+    name: Prepare draft release
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          ## Wordloom free cross-platform test builds
+
+          These unsigned or debug-signed packages are provided for testing and direct installation. They are not store releases. The Android APK is a debug build; the Windows installer is unsigned; the macOS build is unsigned and Apple Silicon only. Linux is distributed as an AppImage.
+
+          The iOS Simulator package is only for an iOS Simulator on a Mac. It cannot be installed on an iPhone or iPad.
+
+          Both Clara and Marcus offline word-pronunciation catalogs are included. Full-book narration remains a separate in-app download.
+
+          Review each platform's operating-system warnings before opening an installer. SHA-256 checksums are included beside the packages.
+          EOF
+            gh release create "$tag" --draft --prerelease --verify-tag \
+              --title "Wordloom 0.1.0 free cross-platform test builds" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+
+  macos:
+    name: Build macOS DMG
+    needs: prepare-release
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run tauri -- build --bundles dmg --no-sign
+      - run: npm run verify:native-build -- tauri
+      - name: Prepare and upload package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source_path="$(find src-tauri/target/release/bundle/dmg -maxdepth 1 -type f -name '*.dmg' -print -quit)"
+          test -n "$source_path"
+          package="Wordloom-0.1.0-macOS-Apple-Silicon-unsigned.dmg"
+          cp "$source_path" "$package"
+          shasum -a 256 "$package" > "$package.sha256"
+          gh release upload "$GITHUB_REF_NAME" "$package" "$package.sha256" --clobber
+
+  windows:
+    name: Build Windows MSI
+    needs: prepare-release
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run tauri -- build --bundles msi --no-sign
+      - run: npm run verify:native-build -- tauri
+      - name: Prepare and upload package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $sourcePackage = Get-ChildItem 'src-tauri/target/release/bundle/msi/*.msi' | Select-Object -First 1
+          if (-not $sourcePackage) { throw 'Tauri did not create an MSI package.' }
+          $package = 'Wordloom-0.1.0-Windows-x64-unsigned.msi'
+          Copy-Item $sourcePackage.FullName $package
+          $digest = (Get-FileHash $package -Algorithm SHA256).Hash.ToLower()
+          "$digest  $package" | Set-Content "$package.sha256"
+          gh release upload $env:GITHUB_REF_NAME $package "$package.sha256" --clobber
+
+  linux:
+    name: Build Linux AppImage
+    needs: prepare-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Tauri and AppImage prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
+            patchelf libfuse2t64
+      - run: npm ci
+      - run: npm run tauri -- build --bundles appimage --no-sign
+      - run: npm run verify:native-build -- tauri
+      - name: Prepare and upload package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source_path="$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+          test -n "$source_path"
+          package="Wordloom-0.1.0-Linux-x64.AppImage"
+          cp "$source_path" "$package"
+          sha256sum "$package" > "$package.sha256"
+          gh release upload "$GITHUB_REF_NAME" "$package" "$package.sha256" --clobber
+
+  android:
+    name: Build Android debug APK
+    needs: prepare-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platforms;android-37.0 build-tools;37.0.0
+      - run: npm ci
+      - run: npm run build:mobile
+      - run: ./gradlew --no-daemon assembleDebug
+        working-directory: android
+      - run: npm run verify:native-build -- capacitor
+      - name: Prepare and upload package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          package="Wordloom-0.1.0-Android-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$package"
+          sha256sum "$package" > "$package.sha256"
+          gh release upload "$GITHUB_REF_NAME" "$package" "$package.sha256" --clobber
+
+  ios-simulator:
+    name: Build iOS Simulator package
+    needs: prepare-release
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:mobile
+      - name: Build unsigned Simulator app
+        run: >-
+          xcodebuild -project ios/App/App.xcodeproj -scheme App
+          -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/WordloomDerivedData"
+          CODE_SIGNING_ALLOWED=NO build
+      - name: Prepare and upload Simulator package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          package="Wordloom-0.1.0-iOS-Simulator-only.zip"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/WordloomDerivedData/Build/Products/Debug-iphonesimulator/App.app" \
+            "$package"
+          shasum -a 256 "$package" > "$package.sha256"
+          gh release upload "$GITHUB_REF_NAME" "$package" "$package.sha256" --clobber
+
+  publish-release:
+    name: Publish release after every platform build succeeds
+    needs: [macos, windows, linux, android, ios-simulator]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Publish completed draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .id)"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+            --method PATCH \
+            --field draft=false \
+            --field prerelease=true >/dev/null
