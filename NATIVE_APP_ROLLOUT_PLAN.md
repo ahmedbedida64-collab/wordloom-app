@@ -7,12 +7,12 @@ This is the handoff plan for packaging the existing Wordloom web app as installa
 - The user requested the Superpowers workflow from https://github.com/obra/superpowers. The plugin/skill is not present in this workspace’s local skill catalog, so the current session read and is following the linked repository’s current workflow instructions.
 - For each implementation project: explore the relevant existing code, present real approaches for unresolved product/technical choices, write and get approval for a design spec, create a task-sized implementation plan under `docs/superpowers/plans/`, implement with tests first, verify, and request code review before calling a milestone complete.
 - Keep this roadmap as the cross-session tracker. Keep the approved design spec and detailed, task-by-task implementation plan in the Superpowers paths above.
-- Current status: the free cross-platform test prerelease `v0.1.0-all-free.2` is public. It contains an Android debug APK, unsigned Windows MSI, Linux AppImage, unsigned Apple Silicon Mac DMG, and an iOS Simulator-only archive, each with SHA-256 checksums. Android was tested in an emulator; the user reports local macOS covers and offline word pronunciation work. Physical-device checks, iPhone/iPad distribution, signing, store validation, and the live platform-aware landing-page download CTA remain outstanding. The user approved the Capacitor mobile + Tauri desktop direction, confirmed app ID `com.ahmedbedida.wordloom`, and selected the full popup word-audio pack in initial app downloads; full-book narration stays separately downloadable by book/narrator.
+- Current status: the free cross-platform test prerelease `v0.1.0-all-free.2` is public. It contains an Android debug APK, unsigned Windows MSI, Linux AppImage, unsigned Apple Silicon Mac DMG, and an iOS Simulator-only archive, each with SHA-256 checksums. Android was tested in an emulator; the user reports local macOS covers and offline word pronunciation work. The user has now clarified that the completed product must be a **fully native application with no React/WebView UI in the installed native apps**. The current Capacitor/Tauri packages remain useful test builds, but they are not the final architecture or release gate. The browser React/PWA remains a separate product. The user confirmed app ID `com.ahmedbedida.wordloom` and selected the full popup word-audio pack in initial app downloads; full-book narration remains separately downloadable by book/narrator.
 - Superpowers design spec at `docs/superpowers/specs/2026-12-25-wordloom-native-app-design.md`. User explicitly instructed us to proceed with applying the plan as far as this session can, so implementation may continue using this spec and the recorded decisions.
-- Current active work: finish the landing-page platform-aware download link and record the cross-platform prerelease in this plan. PR #1 was merged after all six native validation checks passed. The earlier Mac-only prerelease `v0.1.0-macos-unsigned.1` remains available; the new all-platform test release is `v0.1.0-all-free.2`.
+- Current active work: define and approve the fully native architecture and migration spec before starting the UI rewrite. The platform-aware landing-page download link is live. PR #1 was merged after all six hybrid-wrapper validation checks passed. The Mac-only prerelease `v0.1.0-macos-unsigned.1` and cross-platform test release `v0.1.0-all-free.2` remain available as interim test packages.
 - Follow-up app-entry fix: Capacitor and Tauri builds now start directly in the Wordloom workspace. The website still starts on the marketing landing page, and its `#app` guest-demo route remains supported. A regression test covers both behaviors. TypeScript now excludes generated `src-tauri/target` output, which otherwise caused lint to parse generated binary assets as JavaScript.
 - macOS test follow-up: fixed two Tauri-relative asset path issues found in the user's app test. Vocab audio roots now accept safe `./voice-assets/...` paths used by the Tauri Vite profile, and library cover image URLs are resolved against the host app document so the nested library iframe does not look under `assets/aistudio/assets/aistudio/`. Clara and Marcus word catalogs remain bundled locally; full-book narration remains per-book downloadable. `npm run lint`, `npm run build:tauri`, `npm run verify:native-build -- tauri`, and `npm test` (92/92) pass. A fresh unsigned macOS `.app` bundle was built and launched; the user reports the covers and voice test now passes.
-- Free platform distribution: the user declined paid Apple Developer membership. Tag `v0.1.0-all-free.2` published the Mac DMG, Windows MSI, Linux AppImage, Android debug APK, and iOS Simulator-only ZIP, with SHA-256 files. Android, Linux, Windows, Mac, and iOS Simulator builds all passed in the release workflow. These are test packages; the Mac and Windows builds are unsigned, Android is debug-signed, and the iOS archive cannot be installed on an iPhone/iPad. A single platform-aware download CTA is implemented locally and still needs to be pushed and verified on GitHub Pages.
+- Free platform distribution: the user declined paid Apple Developer membership. Tag `v0.1.0-all-free.2` published the Mac DMG, Windows MSI, Linux AppImage, Android debug APK, and iOS Simulator-only ZIP, with SHA-256 files. Android, Linux, Windows, Mac, and iOS Simulator builds all passed in the release workflow. These are interim test packages; the Mac and Windows builds are unsigned, Android is debug-signed, and the iOS archive cannot be installed on an iPhone/iPad. The platform-aware download CTA is live. Final fully native packages still need to be built and published after the WebView clients are replaced.
 - Active branch: `native-app-rollout`. Release workflow commits are pushed to `main` and this branch; the current platform-aware landing-page edit and this roadmap update are local and pending push.
 - Baseline on this branch: `npm run lint` passed; `npm run build` passed; `npm test` passed (72 tests). The first sandboxed test attempt was blocked from creating a temporary `tsx` IPC pipe, then passed with the approved local process access.
 - Asset-size baseline: `public/voice-assets` is 803 MiB (about 842 MB); the verified web, Capacitor, and Tauri client directories each measure 884 MiB. There are 36 GiB free on the current build volume.
@@ -54,21 +54,22 @@ The app remains free. The landing page keeps the browser demo and adds platform-
 
 ## Recommended technical approach
 
-- Keep the existing React 19 + TypeScript + Vite frontend as the shared UI and product logic.
-- Keep the existing PWA for web installation.
-- Use Capacitor for Android and iOS wrappers.
-- Use Tauri 2 for Windows, macOS, and Linux desktop wrappers.
-- Keep platform-specific code in thin adapters and native project folders. Do not fork or duplicate the reader UI.
-- Package the static client build. Do not run the Express development/server process inside native shells. The current React runtime does not initialize login or cloud sync.
+- Keep the existing React 19 + TypeScript + Vite frontend as the separate website/PWA.
+- Build installed products with native UI frameworks and platform APIs. Do not embed the React client in a WebView in the final Android, iOS, Windows, macOS, or Linux apps.
+- Recommended native UI stacks to evaluate in the design phase: Kotlin + Jetpack Compose for Android; Swift + SwiftUI for iOS and macOS; WinUI 3 for Windows; GTK 4/libadwaita for Linux. Confirm minimum OS versions and maintenance cost before locking the stack.
+- Keep product behavior aligned with shared content formats, data contracts, and cross-platform test fixtures. The current React components and iframe are not the native UI source.
+- Implement native persistence behind platform repositories, using additive schema migrations and explicit import/export of existing browser-local user data. Cloud sync stays out of scope until its existing contracts and account behavior are resolved.
+- Keep the full Clara and Marcus popup word catalog available offline from first launch in native packages. Keep full-book narration as a separate per-book/per-narrator download.
+- Treat Capacitor and Tauri outputs as interim test packages only. They may stay downloadable for testing until the corresponding fully native platform build passes its acceptance gate.
 
 Reference docs:
 
-- Capacitor setup for an existing frontend: https://capacitorjs.com/docs/getting-started
-- Capacitor environment requirements: https://capacitorjs.com/docs/getting-started/environment-setup
-- Tauri Vite setup: https://v2.tauri.app/start/frontend/vite/
-- Tauri distribution: https://v2.tauri.app/distribute/
+- Android Compose: https://developer.android.com/develop/ui/compose
+- SwiftUI: https://developer.apple.com/xcode/swiftui/
+- WinUI 3: https://learn.microsoft.com/en-us/windows/apps/winui/winui3/
+- GTK: https://www.gtk.org/
 
-Do not switch to a no-code rebuild or a different app framework without discussing the cost and migration plan first.
+The exact native stacks are recommendations until Phase 0's design review records minimum OS versions, accessibility support, implementation cost, and long-term maintenance.
 
 ## Current repo facts for the next agent
 
@@ -112,16 +113,17 @@ Decision: `USER SELECTED — include popup word-audio offline pack in initial ap
 
 Reason/constraints: `Popup pronunciation must work offline from first launch. Preserve Clara and Marcus word databases; audiobook library remains user-downloadable.`
 
-## Phase 0 — freeze scope and baseline
+## Phase 0 — freeze native scope, architecture, and baseline
 
-1. Confirm the target OS versions and decide whether Linux is in the first public release or a follow-up.
-2. Choose a reverse-domain app identifier, display name, versioning scheme, icon set, and privacy/contact URLs.
-3. Decide the word-audio packaging option above.
-4. Decide whether cross-device sync is out of scope for the first release. Recommended: keep sync out of scope; document that local data is per install and preserve/export it where practical.
-5. Record a clean baseline: `npm run lint`, `npm run build`, and `npm test`; note current failures before adding wrappers.
-6. Do not commit or publish packages during setup. Store submissions, signing, and external releases require owner approval.
+1. Record the user's end-state requirement: native platform UI with no WebView/React UI inside installed native apps; keep the React PWA separate.
+2. Compare the proposed Compose, SwiftUI, WinUI 3, and GTK stacks against target OS versions, accessibility, offline audio, file import, CI availability, and maintenance cost; approve exact stacks in a design spec.
+3. Choose a reverse-domain app identifier, display name, versioning scheme, icon set, and privacy/contact URLs for every app.
+4. Decide whether Linux is in the first fully native release or a follow-up.
+5. Preserve the selected word-audio behavior and keep cross-device sync out of scope; document per-install local data and a user-controlled import/export path.
+6. Record a clean baseline: `npm run lint`, `npm run build`, and `npm test`; note current failures before starting native clients.
+7. Treat current Capacitor/Tauri downloads as interim tests. Do not label them as the complete native product.
 
-**Exit gate:** All product decisions above are recorded; baseline results are documented; no secrets are exposed.
+**Exit gate:** Native stacks and minimum OS targets are approved in the design spec; data/audio migrations are specified; baseline results are documented; no secrets are exposed.
 
 ## Phase 1 — unblock build environments
 
@@ -133,61 +135,61 @@ Current machine check:
 | Java | v23 installed; prefer the supported JDK provisioned by Android Studio for builds |
 | Full Xcode | Missing (`xcodebuild` currently resolves only to Command Line Tools) |
 | Android SDK/platform tools | Missing (`adb` not found) |
-| Rust | Missing (`rustc` not found) |
+| Rust | v1.100.1 installed |
 
 Tasks:
 
-1. Install Android Studio and required SDK/platform tools; verify `adb devices` sees a test device or configured emulator.
+1. Install Android Studio and Android SDK/platform tools on the build host; `adb` is not available in the current shell. GitHub Actions currently supplies Android build tooling; physical-device QA still needs a connected device.
 2. Install full Xcode on macOS, open it once, accept its license, and verify `xcodebuild -version`.
-3. Install the Rust toolchain and platform prerequisites required by Tauri; verify `rustc --version` and `cargo --version`.
+3. Install and verify the SDK/toolchain for each selected native UI stack. Rust is available but is not required by the currently recommended native UI plan.
 4. Decide which local builds run on this machine and which run on CI. GitHub Actions can build platform artifacts, but physical-device QA still needs devices.
 5. Add signing credentials only in the CI secret store. Never place certificates, passwords, tokens, or provisioning profiles in git.
 
 **Exit gate:** Required toolchains are available locally or documented CI runners are configured; at least one real Android device and one iOS device/simulator are available for testing.
 
-## Phase 2 — make the client package-ready
+## Phase 2 — define native contracts and data migration
 
-1. Confirm the Vite output can be served as a static app from a local shell, including direct app startup routes and all images/fonts/audio manifests.
-2. Create a platform-neutral storage/audio boundary only where native behavior requires it. Keep browser behavior as the web implementation.
-3. Verify local persistence, custom/imported books, file access, reader navigation, service worker behavior, and audio in app webviews.
-4. Review `localStorage`, Cache Storage, file URLs, download flows, and URL/base-path assumptions. Avoid broad refactors of `App.tsx` or the iframe unless a specific native integration requires one.
-5. Add migration tests before any storage change. Never delete existing `wordloom-v2-*` keys or caches without an additive migration and data-preservation review.
+1. Inventory product features and data contracts in the React shell and legacy iframe; specify parity behavior for native clients.
+2. Define the native persistence schema and repositories for books, covers, progress, saved words, review state, settings, custom/imported books, and downloaded audiobook files.
+3. Define a versioned browser export format and native import flow so users can carry existing local data into a native app. Preserve browser keys and Cache Storage.
+4. Define platform file-import, storage, audio playback, and offline-pack behavior without WebView dependencies.
+5. Create shared fixtures and acceptance tests for pagination, vocabulary/SRS behavior, local audio manifests, and migration results.
 
-**Exit gate:** The normal web build works unchanged, and platform boundaries are documented with explicit acceptance behavior.
+**Exit gate:** Each native client has a written feature/data contract, the browser app remains unchanged, and import/migration preserves existing user data.
 
-## Phase 3 — mobile pilot with Capacitor
+## Phase 3 — fully native mobile apps
 
 ### Android first
 
-1. Add Capacitor core/CLI and configure the Vite `dist` output as the local web directory.
-2. Add the Android project and commit the native project source/configuration, not generated signing secrets.
-3. Add scripts for `build`, `cap sync`, emulator/device run, and release build.
-4. Build a local debug APK. Test on a physical Android device.
-5. Test cold launch, guest/library flow, reader, progress, vocabulary, imported files, audio, offline/relaunch, and update from an earlier version.
-6. Build a signed release artifact only after owner-approved signing is available.
+1. Build the Android UI in Kotlin/Jetpack Compose, with native navigation, file picker, audio output, and storage.
+2. Port library, reader, dictionary popup, review, games, settings, custom books, and import flows to native screens.
+3. Integrate the bundled Clara/Marcus offline word catalogs and separate book-audio download flow.
+4. Implement browser-data import and additive native database migrations.
+5. Test cold launch, reading, progress, vocabulary, file import, audio, offline/relaunch, accessibility, and upgrade on emulator and physical devices.
+6. Produce a release-signed APK/AAB with an owner-controlled persistent key; publish direct download and store builds only after install/upgrade QA.
 
 ### iOS next
 
-1. Add the iOS project and use Xcode for simulator and physical-device runs.
-2. Test the same core flows plus file picker, audio interruptions/background behavior as supported, and local data persistence.
-3. Configure bundle signing and TestFlight only with owner-provided Apple team/account access.
-4. Submit to the App Store only after store metadata, privacy details, and review requirements are complete and the owner approves.
+1. Build the iOS UI in Swift/SwiftUI, with native navigation, document picker, audio output, and persistence.
+2. Implement the same feature/data contract as Android and browser-data import.
+3. Test audio interruptions, file import, offline behavior, accessibility, persistence, and upgrades on simulator and a physical iPhone/iPad.
+4. TestFlight/App Store distribution requires Apple Developer Program membership, signing, store metadata, privacy details, and owner publication approval.
 
-**Mobile exit gate:** Android and iOS builds launch on real devices and meet the checklist. TestFlight/App Store publication is a separate approval gate.
+**Mobile exit gate:** Android and iOS launch as native UI applications on physical devices; no WebView UI is shipped. Offline words, local data migration, file import, audio, and update behavior pass the checklist. The iOS store release remains blocked until signing/account access is available.
 
-## Phase 4 — desktop with Tauri 2
+## Phase 4 — fully native desktop apps
 
-1. Add Tauri 2 to the existing Vite frontend; use the Vite development server only for local development and the built static files for release.
-2. Configure app identity, window behavior, CSP/permissions, icons, file associations only if needed, and auto-update policy only if approved.
-3. Build Windows installer(s), macOS `.dmg`/app bundle, and a chosen Linux format (recommended initial Linux artifact: AppImage or `.deb`, then add others if users need them).
-4. Test install, launch, upgrade, uninstall, file import, audio, data retention, and offline operation on each OS.
-5. Add platform signing/notarization. macOS direct downloads need signing/notarization for a smoother first launch; do not distribute unsigned release artifacts as the normal path.
+1. Build the macOS client with Swift/SwiftUI, Windows client with WinUI 3, and Linux client with GTK 4/libadwaita or an approved native toolkit.
+2. Implement shared product behavior and data contracts without embedding the React application or browser iframe.
+3. Add native file open/import, local persistence, audio, offline-word-pack integrity checks, accessibility, and per-OS window/menu behavior.
+4. Produce and test macOS DMG/app, Windows MSI/MSIX, and Linux AppImage/deb packages on their target OSes; test install, upgrade, uninstall, data retention, and offline use.
+5. Add signing as available. Mac Developer ID signing/notarization requires Apple Developer Program access; Windows signing may be deferred for free test distribution with a clear warning.
 
-**Desktop exit gate:** All selected OS installers install and upgrade successfully on their target OS; signatures and checksums are attached to release artifacts.
+**Desktop exit gate:** Each selected desktop build uses native UI, installs and upgrades on its target OS, retains data, and passes offline/audio checks. Attach checksums and document signing status for every package.
 
 ## Phase 5 — CI, versioning, and release artifacts
 
-1. Add CI workflows that run lint/build/tests and produce artifacts per platform from a tagged version.
+1. Add native CI workflows that build and test each target from a tagged version; hybrid wrapper workflows do not count as final native validation.
 2. Use dedicated runners per OS; do not assume one machine can create and validate every platform artifact.
 3. Keep signing values in secret storage. Restrict release jobs and document who can run them.
 4. Upload artifacts to GitHub Releases for direct desktop/Android distribution if chosen. Use Google Play, TestFlight/App Store for store distributions.
@@ -210,6 +212,7 @@ Tasks:
 
 - [ ] Web/PWA continues to work and opens the guest demo.
 - [ ] Android and iOS package IDs, icons, names, and versions are correct.
+- [ ] Installed native apps use platform-native UI and do not ship the React client in a WebView or use Capacitor/Tauri as the final application shell.
 - [ ] Windows, macOS, and selected Linux packages install and upgrade.
 - [ ] Reading, progress, saved words, settings, custom books, and file import behave as specified.
 - [ ] Audio works according to the approved word-pack decision; no device speech fallback was introduced.
@@ -236,11 +239,11 @@ When ending a session, update the checkboxes/status and add:
 
 ## Progress tracker
 
-- [x] Phase 0 — release metadata decisions (platform coverage and audio behavior are decided)
+- [ ] Phase 0 — approve fully native stacks and minimum OS targets
 - [ ] Phase 1 — toolchains and devices
 - [x] Phase 2 — package-ready client
-- [ ] Phase 3 — Capacitor mobile (Android debug APK and emulator launch pass; physical-device QA and iOS device/store distribution remain)
-- [ ] Phase 4 — Tauri desktop (unsigned Mac DMG, Windows MSI, and Linux AppImage published; install/upgrade QA and signing remain)
-- [x] Phase 5 — CI and test artifacts (cross-platform unsigned/debug prerelease with checksums is public; signed/store releases remain)
-- [ ] Phase 6 — landing page and support (platform-aware CTA implemented locally; push and verify the live Pages deployment)
+- [ ] Phase 3 — fully native mobile (current Capacitor packages are interim test builds; native Android/iOS UIs remain to build)
+- [ ] Phase 4 — fully native desktop (current Tauri packages are interim test builds; native Mac/Windows/Linux UIs remain to build)
+- [ ] Phase 5 — native CI and final artifacts (hybrid test prerelease is public; native release artifacts remain)
+- [ ] Phase 6 — landing page and support (current links serve interim hybrid test builds until native replacements pass their gates)
 - [ ] Release acceptance checklist complete
