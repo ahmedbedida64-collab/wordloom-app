@@ -1,0 +1,61 @@
+name: Unsigned macOS test release
+
+on:
+  push:
+    tags:
+      - 'v*-macos-unsigned*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build and publish unsigned macOS DMG
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run tauri -- build --bundles dmg --no-sign
+      - run: npm run verify:native-build -- tauri
+      - name: Prepare release notes and checksum
+        id: release
+        shell: bash
+        run: |
+          dmg_path="$(find src-tauri/target/release/bundle/dmg -maxdepth 1 -type f -name '*.dmg' -print -quit)"
+          test -n "$dmg_path"
+          checksum_path="${dmg_path}.sha256"
+          shasum -a 256 "$dmg_path" > "$checksum_path"
+          echo "dmg_path=$dmg_path" >> "$GITHUB_OUTPUT"
+          echo "checksum_path=$checksum_path" >> "$GITHUB_OUTPUT"
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          ## Wordloom macOS unsigned test build
+
+          This is an unsigned, unnotarized Apple Silicon test build. macOS may block it because Apple has not verified this app. Only continue if you trust this download and have checked the SHA-256 file.
+
+          The DMG includes both Clara and Marcus offline word-pronunciation catalogs. Full-book narration remains available as a separate in-app download and requires internet access for the initial download.
+
+          To open the app after downloading, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** if macOS blocks it. Do not bypass the warning if you do not trust the file.
+
+          This prerelease is for testing and is not an Apple-notarized or stable release.
+          EOF
+      - name: Create GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "${{ github.ref_name }}"
+          "${{ steps.release.outputs.dmg_path }}"
+          "${{ steps.release.outputs.checksum_path }}"
+          --title "Wordloom 0.1.0 for macOS (unsigned test)"
+          --prerelease
+          --verify-tag
+          --notes-file "$RUNNER_TEMP/release-notes.md"

@@ -412,7 +412,7 @@ function renderBookCardHtml(book: PreviewBook, compactCover = false): string {
   const safeAuthor = escapeHtml(book.author);
   const safeImprint = safeAuthor || escapeHtml(book.topicLabel);
   const coverSrc = book.coverFile
-    ? publicPath(`assets/aistudio/${encodeURIComponent(book.coverFile)}`)
+    ? new URL(publicPath(`assets/aistudio/${encodeURIComponent(book.coverFile)}`), window.location.href).href
     : book.coverDataUrl && /^data:image\//i.test(book.coverDataUrl)
       ? escapeHtml(book.coverDataUrl)
       : '';

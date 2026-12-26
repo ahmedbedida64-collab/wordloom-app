@@ -124,6 +124,19 @@ export function normalizeAudioBaseUrl(raw?: string | null): string {
   if (value.startsWith('/')) {
     return value.replace(/\/+$/, '');
   }
+  if (value.startsWith('./')) {
+    const relativePath = value.replace(/\\/g, '/').replace(/\/+$/, '');
+    const segments = relativePath.slice(2).split('/');
+    if (
+      !segments.length ||
+      segments.some((segment) => !segment || segment === '.' || segment === '..') ||
+      relativePath.includes('?') ||
+      relativePath.includes('#')
+    ) {
+      return '';
+    }
+    return `./${segments.join('/')}`;
+  }
   try {
     const parsed = new URL(value);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
