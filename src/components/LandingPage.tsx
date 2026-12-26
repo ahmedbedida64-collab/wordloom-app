@@ -1,51 +1,10 @@
-import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowRight, BookOpen, Bookmark, Download, Headphones, LibraryBig, Sparkles, Volume2, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, BookOpen, Bookmark, Download, Headphones, LibraryBig, Sparkles, Volume2 } from 'lucide-react';
 import { publicPath } from '../utils/publicPath';
 
-interface InstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-}
-
 const DEMO_URL = 'https://ahmedbedida64-collab.github.io/wordloom-app/#app';
+const MAC_DOWNLOAD_URL = 'https://github.com/ahmedbedida64-collab/wordloom-app/releases/download/v0.1.0-macos-unsigned.1/Wordloom_0.1.0_aarch64.dmg';
 
 export function LandingPage() {
-  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
-  const [showHelp, setShowHelp] = useState(false);
-  const [installed, setInstalled] = useState(false);
-
-  useEffect(() => {
-    const capturePrompt = (event: Event) => {
-      event.preventDefault();
-      setInstallPrompt(event as InstallPromptEvent);
-    };
-    const markInstalled = () => {
-      setInstalled(true);
-      setInstallPrompt(null);
-    };
-    const standalone = window.matchMedia('(display-mode: standalone)').matches
-      || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    if (standalone) setInstalled(true);
-    window.addEventListener('beforeinstallprompt', capturePrompt);
-    window.addEventListener('appinstalled', markInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', capturePrompt);
-      window.removeEventListener('appinstalled', markInstalled);
-    };
-  }, []);
-
-  const install = async () => {
-    if (installed) return;
-    if (!installPrompt) {
-      setShowHelp(true);
-      return;
-    }
-    await installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
-    if (choice.outcome === 'accepted') setInstalled(true);
-    setInstallPrompt(null);
-  };
-
   return (
     <main className="landing-page" id="top">
       <header className="landing-nav">
@@ -158,11 +117,11 @@ export function LandingPage() {
           <p>Explore narration for selected books, make the reading space your own, or add books in TXT, Markdown, and EPUB formats. Your reading progress and saved words stay on this device.</p>
           <div className="landing-paper-actions" aria-label="Choose how to get Wordloom">
             <a className="landing-primary" href={DEMO_URL}>Try Wordloom in your browser <ArrowRight size={17} aria-hidden="true" /></a>
-            <button className="landing-paper-install" type="button" onClick={install} disabled={installed} aria-live="polite">
-              <Download size={15} aria-hidden="true" /> {installed ? 'Wordloom is installed' : 'Install Wordloom'}
-            </button>
+            <a className="landing-paper-install" href={MAC_DOWNLOAD_URL} download>
+              <Download size={15} aria-hidden="true" /> Download Mac test build
+            </a>
           </div>
-          <p className="landing-paper-note">Start in the browser, or install Wordloom on your device for an app-like shortcut.</p>
+          <p className="landing-paper-note">Apple Silicon Mac only · Unsigned test build. macOS may require approval in Privacy &amp; Security before opening.</p>
         </div>
       </section>
 
@@ -172,19 +131,6 @@ export function LandingPage() {
         <a href="#top" className="landing-footer-top">Back to top ↑</a>
       </footer>
 
-      {showHelp && (
-        <div className="landing-help-backdrop" role="presentation">
-          <section className="landing-help" role="dialog" aria-modal="true" aria-labelledby="landing-help-title">
-            <button className="landing-help-close" type="button" aria-label="Close install instructions" onClick={() => setShowHelp(false)}><X size={19} /></button>
-            <p className="landing-eyebrow">Install Wordloom</p>
-            <h2 id="landing-help-title">Finish in your browser</h2>
-            <p className="landing-help-intro">This browser doesn’t offer an install prompt here. Use its built-in option to add Wordloom to your device.</p>
-            <div className="landing-help-platform"><strong>iPhone or iPad</strong><p>Open this page in Safari, tap Share, then choose “Add to Home Screen”.</p></div>
-            <div className="landing-help-platform"><strong>Android</strong><p>Open the browser menu and tap “Install app” or “Add to Home screen”.</p></div>
-            <div className="landing-help-platform"><strong>Computer</strong><p>In Chrome or Edge, use the install icon in the address bar or choose “Install Wordloom” from the browser menu.</p></div>
-          </section>
-        </div>
-      )}
     </main>
   );
 }
