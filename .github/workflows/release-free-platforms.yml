@@ -16,6 +16,7 @@ jobs:
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           tag="$GITHUB_REF_NAME"
           if ! gh release view "$tag" >/dev/null 2>&1; then
@@ -30,9 +31,16 @@ jobs:
 
           Review each platform's operating-system warnings before opening an installer. SHA-256 checksums are included beside the packages.
           EOF
-            gh release create "$tag" --draft --prerelease --verify-tag \
+            create_output="$(gh release create "$tag" --draft --prerelease --verify-tag \
               --title "Wordloom 0.1.0 free cross-platform test builds" \
-              --notes-file "$RUNNER_TEMP/release-notes.md"
+              --notes-file "$RUNNER_TEMP/release-notes.md" 2>&1)" || {
+                create_status=$?
+                echo "$create_output"
+                safe_output="${create_output//$'\n'/ }"
+                echo "::error title=GitHub draft release creation::$safe_output"
+                exit "$create_status"
+              }
+            echo "$create_output"
           fi
 
   macos:
